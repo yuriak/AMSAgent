@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 import pandas as pd
@@ -352,3 +352,17 @@ def load_canonical_workbook(
         "table_audit": table_audit,
         "source_sheet_names": list(raw_frames),
     }
+
+
+class AlfSource(Protocol):
+    def load(self) -> tuple[dict[str, pd.DataFrame], dict[str, Any]]: ...
+
+
+class WorkbookAlfSource:
+    """Original workbook input, normalized once using the established mapping."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+
+    def load(self):
+        return load_canonical_workbook(self.path)

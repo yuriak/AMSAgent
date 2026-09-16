@@ -47,7 +47,7 @@ namespaces = false
 [tool.setuptools.package-data]
 amsagent = ["resources/tasks/*.json", "resources/llm/*.md", "resources/agentic/*.md",
             "resources/examples/*.json", "adapters/mimic/templates/*.j2",
-            "adapters/alf/templates/*.j2"]
+            "adapters/alf/templates/*.j2", "adapters/mimic/resources/*", "adapters/alf/resources/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

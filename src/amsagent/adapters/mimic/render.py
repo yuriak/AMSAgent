@@ -54,7 +54,6 @@ class ContextRenderer:
             "subject_id": self.subject_id,
             "hadm_id": self.hadm_id,
             "micro_specimen_id": self.micro_specimen_id,
-            "anchor_intro": "This report is anchored at a single blood-culture specimen review event. In MIMIC, `charttime/chartdate` are used as sample-time proxies and `storetime` is treated as the last known result-update time, not a guaranteed real-world notification time.",
             "anchor_kv": render_kv(
                 [
                     ("Collection time", self.anchor.collect),

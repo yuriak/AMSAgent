@@ -1,0 +1,15 @@
+# Data Dictionary
+
+`data/review.json` identifies culture collection and review times.
+Row `id` identifies a record within its CSV file.
+Historical susceptibility accession links to microbiology culture accession.
+Current culture evidence is in anchor_reports; report accession may differ from case accession.
+An examination can be recorded before its report text is available.
+{% for spec in specs %}
+## data/{{ spec.filename }}
+
+{{ spec.description }}
+{% for column, description in spec.column_descriptions.items() %}
+- `{{ column }}`: {{ description }}
+{% endfor %}
+{% endfor %}

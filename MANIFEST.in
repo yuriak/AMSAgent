@@ -1,7 +1,7 @@
 include .python-version uv.lock
 recursive-include docs *.md
 recursive-include examples *.md
-recursive-include tests *.py
+recursive-include tests *.py *.json
 
 global-exclude *-checkpoint.*
 prune docs/.ipynb_checkpoints

@@ -1,0 +1,17 @@
+# Data Dictionary
+
+`clinical_summary.md` gives the culture, patient, medication, observation, imaging
+and calculated severity findings, including reference times and missing findings.
+The CSV files retain the corresponding selected clinical records without a display row cap.
+Empty cells represent unavailable values; an empty table has a header and no records.
+A culture can appear in multiple history windows; use window and specimen together.
+Lists of organisms, tests and comments have one value per row in the detail tables.
+Quoted CSV cells can contain commas, quotes and multiline report text.
+{% for name, spec in tables.items() %}
+## data/{{ name }}.csv
+
+{{ spec.description }}
+{% for column, description in spec.column_descriptions.items() %}
+- `{{ column }}`: {{ description }}
+{% endfor %}
+{% endfor %}

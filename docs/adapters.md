@@ -13,9 +13,9 @@ No local inference framework is required.
 from datetime import datetime
 from pathlib import Path
 from amsagent.adapters.mimic import prepare_mimic
-from amsagent.adapters.mimic.bigquery import BigQuerySource
+from amsagent.adapters.mimic.bigquery import BigQueryMimicSource
 
-source = BigQuerySource(project="your-billing-project")
+source = BigQueryMimicSource(project="your-billing-project")
 prepared = prepare_mimic(
     source,
     subject_id=101,
@@ -31,10 +31,11 @@ The identifiers and timestamp above are illustrative. Supply your authorized
 case locator and its reference time. Authentication uses Google Application
 Default Credentials; credentials are never stored in the prepared case.
 The project needs access to the configured PhysioNet BigQuery datasets.
-`BigQuerySource` accepts a `maximum_bytes_billed` query budget.
+`BigQueryMimicSource` accepts a `maximum_bytes_billed` query budget.
 
-For offline operation, pass a callable taking SQL and returning a pandas
-DataFrame. Retrieval uses MIMIC-IV 3.1 hospital/ICU/derived tables and MIMIC notes.
+For offline operation, use a semantic `MimicSource` or a Case Package. Existing
+callables taking SQL and returning a pandas DataFrame remain supported through
+the explicit `SqlMimicSource` backend. Retrieval uses MIMIC-IV 3.1 hospital/ICU/derived tables and MIMIC notes.
 Medication context comes from prescriptions; vital signs come from derived
 vitalsign records. The adapter retains source-specific history, allergy,
 observation, imaging and severity calculations.
@@ -46,9 +47,11 @@ The default Markdown row cap is 50, with the current specimen table retaining
 its established minimum cap of 50. Set `max_table_rows` explicitly when a larger
 presentation is required. Prepared domain records in the workspace are uncapped.
 
-Workspace: nine clinical-domain JSON files, a clinical summary matching the
-compiled context, and a Data Dictionary. JSON tables expose columns and records;
-precise decimal values are strings. No unfiltered source-query dump is exported.
+Workspace: 17 explicitly projected clinical CSVs, a clinical summary matching
+compiled context, and a Data Dictionary. Organism/test/comment lists use separate
+rows. See [exact columns](mimic_workspace.md) and [Case Package I/O](case_packages.md).
+Discharge/death/destination fields, raw discharge notes, and unrelated internal
+source fields are excluded; the accepted extracted allergy text is retained.
 
 ## ALF workbook
 

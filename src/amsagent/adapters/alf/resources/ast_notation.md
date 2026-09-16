@@ -1,0 +1,5 @@
+- `(S)`: Susceptible.
+- `(R)`: Resistant.
+- `(-)`: Result pending, unavailable, or to follow. It does **not** mean Resistant or Intermediate.
+- `ATU`: Not a definitive S/R result; do not infer susceptibility without clarification or a later result.
+- Susceptibility must not be transferred between different antibiotics. For example, amoxicillin-clavulanate susceptibility does not establish ampicillin susceptibility.

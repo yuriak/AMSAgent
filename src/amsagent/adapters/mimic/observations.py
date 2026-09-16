@@ -120,14 +120,7 @@ class Observations:
             self.labs.window_48h_with_labels = df_window.copy()
             return
 
-        df_dlab = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.d_labitems`
-            WHERE itemid IN ({",".join(map(str, itemids))})
-            """,
-        )
+        df_dlab = self._read_source(run_sql, "d_labitems", ids=itemids)
         self._set_frame("d_labitems", df_dlab)
         self.labs.window_48h_with_labels = df_window.merge(
             df_dlab, on="itemid", how="left", suffixes=("", "_dlab")

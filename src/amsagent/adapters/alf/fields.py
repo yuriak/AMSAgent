@@ -1,5 +1,7 @@
 """Source-specific clinical result types and rendered record fields."""
 
+from importlib.resources import files
+
 NOT_AVAILABLE = "Not Available"
 CORE_VITAL_LOOKBACK_HOURS = 48
 COLLECTION_VITAL_TOLERANCE_HOURS = 6
@@ -67,11 +69,8 @@ RESPIRATORY_TEMPERATURE_VITAL_TYPES = (
     "Temperature Bladder",
 )
 FOCUSED_LAB_TYPES = {"WBC", "Creatinine", "eGFR", "Urea", "Urea (iSTAT)", "CRP"}
-AST_NOTATION_MD = """- `(S)`: Susceptible.
-- `(R)`: Resistant.
-- `(-)`: Result pending, unavailable, or to follow. It does **not** mean Resistant or Intermediate.
-- `ATU`: Not a definitive S/R result; do not infer susceptibility without clarification or a later result.
-- Susceptibility must not be transferred between different antibiotics. For example, amoxicillin-clavulanate susceptibility does not establish ampicillin susceptibility."""
+AST_NOTATION_MD = files(__package__).joinpath("resources/ast_notation.md").read_text().rstrip()
+
 DATETIME_COLUMNS = {
     "health_service_start_datetime",
     "health_service_end_datetime",

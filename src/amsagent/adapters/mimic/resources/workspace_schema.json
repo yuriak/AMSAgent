@@ -1,0 +1,369 @@
+{
+  "patient": {
+    "description": "Patient identity and admission/location at the review anchor.",
+    "columns": [
+      "subject_id",
+      "hadm_id",
+      "name",
+      "age",
+      "dob_year_estimated",
+      "gender",
+      "mrn",
+      "is_admitted",
+      "admittime",
+      "admission_type",
+      "admission_location",
+      "current_careunit",
+      "current_ward",
+      "current_transfer_id",
+      "location_reference_time"
+    ],
+    "column_descriptions": {
+      "subject_id": "Patient identifier.",
+      "hadm_id": "Admission identifier.",
+      "name": "Name.",
+      "age": "Estimated age in years.",
+      "dob_year_estimated": "Estimated birth year.",
+      "gender": "Gender.",
+      "mrn": "Medical record number.",
+      "is_admitted": "Admission status at the reference time.",
+      "admittime": "Admission time.",
+      "admission_type": "Admission type.",
+      "admission_location": "Admission location.",
+      "current_careunit": "Care unit at reference time.",
+      "current_ward": "Ward at reference time.",
+      "current_transfer_id": "Identifier of the transfer determining current location.",
+      "location_reference_time": "Reference time for location and admission assessment."
+    }
+  },
+  "culture": {
+    "description": "Current specimen summary.",
+    "columns": [
+      "micro_specimen_id",
+      "accession_number",
+      "spec_type_desc",
+      "spec_itemid",
+      "growth",
+      "growth_detail",
+      "stain_detail",
+      "num_species",
+      "is_polymicrobial",
+      "commensal_flag",
+      "blood_drawn",
+      "collection_time",
+      "prelim_time",
+      "final_time",
+      "coll_to_flag_hours",
+      "has_prelim_result",
+      "has_final_result",
+      "has_susceptibility"
+    ],
+    "column_descriptions": {
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources.",
+      "accession_number": "Accession number.",
+      "spec_type_desc": "Recorded specimen type.",
+      "spec_itemid": "Specimen type identifier.",
+      "growth": "Growth.",
+      "growth_detail": "Growth detail.",
+      "stain_detail": "Stain detail.",
+      "num_species": "Number of distinct recorded organisms.",
+      "is_polymicrobial": "Whether more than one distinct organism is recorded.",
+      "commensal_flag": "Commensal flag.",
+      "blood_drawn": "Recorded blood draw source.",
+      "collection_time": "Collection time.",
+      "prelim_time": "Preliminary result time proxy.",
+      "final_time": "Final result time proxy.",
+      "coll_to_flag_hours": "Hours between collection and the preliminary flag proxy.",
+      "has_prelim_result": "Whether a preliminary result is present.",
+      "has_final_result": "Whether a final result is present.",
+      "has_susceptibility": "Whether susceptibility rows are present."
+    }
+  },
+  "culture_details": {
+    "description": "One organism, test name or comment per row for the current specimen.",
+    "columns": [
+      "micro_specimen_id",
+      "kind",
+      "value"
+    ],
+    "column_descriptions": {
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources.",
+      "kind": "organism, test or comment; value is a single recorded entry.",
+      "value": "Recorded or calculated value."
+    }
+  },
+  "culture_results": {
+    "description": "Current specimen test results and susceptibility evidence.",
+    "columns": [
+      "test_seq",
+      "test_name",
+      "_sampletime",
+      "_storetime",
+      "isolate_num",
+      "org_name",
+      "ab_name",
+      "interpretation",
+      "dilution_text",
+      "dilution_value",
+      "comments"
+    ],
+    "column_descriptions": {
+      "test_seq": "Test sequence within the specimen.",
+      "test_name": "Test name.",
+      "_sampletime": "Recorded sample time, using chartdate when charttime is absent.",
+      "_storetime": "Recorded result update time.",
+      "isolate_num": "Isolate number within the specimen.",
+      "org_name": "Recorded organism name.",
+      "ab_name": "Antibiotic tested.",
+      "interpretation": "Recorded susceptibility interpretation.",
+      "dilution_text": "Recorded dilution/MIC text.",
+      "dilution_value": "Recorded numerical dilution/MIC value.",
+      "comments": "Comments."
+    }
+  },
+  "history_summary": {
+    "description": "Culture history counts and overlap with the current specimen.",
+    "columns": [
+      "sets_within_24h",
+      "prev_pos_7days",
+      "prev_pos_7days_count",
+      "prev_pos_7days_same_species",
+      "prev_pos_diff_source_7days",
+      "prev_pos_diff_source_count_7days",
+      "prev_pos_6months",
+      "prev_pos_6months_count"
+    ],
+    "column_descriptions": {
+      "sets_within_24h": "Number of blood-culture specimens collected in the preceding 24 hours, including the current specimen.",
+      "prev_pos_7days": "Whether a prior positive blood culture is present in the preceding seven days.",
+      "prev_pos_7days_count": "Number of positive prior blood-culture specimens in seven days.",
+      "prev_pos_7days_same_species": "Whether prior positive blood cultures share an organism with the current specimen.",
+      "prev_pos_diff_source_7days": "Whether positive cultures from other specimen sources are present in seven days.",
+      "prev_pos_diff_source_count_7days": "Number of positive other-source specimens in seven days.",
+      "prev_pos_6months": "Whether positive microbiology is present in the preceding 183 days.",
+      "prev_pos_6months_count": "Number of positive specimens in the preceding 183 days."
+    }
+  },
+  "specimens_24h": {
+    "description": "Blood-culture specimens in the collection-anchored prior 24 hours, including the current set.",
+    "columns": [
+      "micro_specimen_id"
+    ],
+    "column_descriptions": {
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources."
+    }
+  },
+  "history_cultures": {
+    "description": "Prior blood cultures, other-source positive cultures and older positive cultures.",
+    "columns": [
+      "window",
+      "micro_specimen_id",
+      "collection_time",
+      "spec_type_desc",
+      "status",
+      "status_reason",
+      "num_species",
+      "has_susceptibility"
+    ],
+    "column_descriptions": {
+      "window": "blood_7d: prior blood cultures; other_7d: other-source positives; positive_183d: positive microbiology in the preceding 183 days. Windows are anchored at collection.",
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources.",
+      "collection_time": "Collection time.",
+      "spec_type_desc": "Recorded specimen type.",
+      "status": "Culture growth status.",
+      "status_reason": "Recorded evidence supporting the specimen status.",
+      "num_species": "Number of distinct recorded organisms.",
+      "has_susceptibility": "Whether susceptibility rows are present."
+    }
+  },
+  "history_details": {
+    "description": "One organism, test name or comment per historical culture and window.",
+    "columns": [
+      "window",
+      "micro_specimen_id",
+      "kind",
+      "value"
+    ],
+    "column_descriptions": {
+      "window": "blood_7d: prior blood cultures; other_7d: other-source positives; positive_183d: positive microbiology in the preceding 183 days. Windows are anchored at collection.",
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources.",
+      "kind": "organism, test or comment; value is a single recorded entry.",
+      "value": "Recorded or calculated value."
+    }
+  },
+  "history_ast": {
+    "description": "Susceptibility results associated with positive historical cultures.",
+    "columns": [
+      "window",
+      "micro_specimen_id",
+      "_sampletime",
+      "test_seq",
+      "org_name",
+      "ab_name",
+      "interpretation"
+    ],
+    "column_descriptions": {
+      "window": "blood_7d: prior blood cultures; other_7d: other-source positives; positive_183d: positive microbiology in the preceding 183 days. Windows are anchored at collection.",
+      "micro_specimen_id": "Culture specimen identifier; joins culture/history resources.",
+      "_sampletime": "Recorded sample time, using chartdate when charttime is absent.",
+      "test_seq": "Test sequence within the specimen.",
+      "org_name": "Recorded organism name.",
+      "ab_name": "Antibiotic tested.",
+      "interpretation": "Recorded susceptibility interpretation."
+    }
+  },
+  "current_antibiotics": {
+    "description": "Active antimicrobial regimens at reference time.",
+    "columns": [
+      "drug",
+      "dose_val_rx",
+      "dose_unit_rx",
+      "route",
+      "doses_per_24_hrs",
+      "starttime",
+      "hours_from_start_to_reference",
+      "regimen_summary"
+    ],
+    "column_descriptions": {
+      "drug": "Drug.",
+      "dose_val_rx": "Prescribed dose.",
+      "dose_unit_rx": "Dose unit.",
+      "route": "Administration route.",
+      "doses_per_24_hrs": "Prescribed number of doses per 24 hours.",
+      "starttime": "Antimicrobial prescription start time.",
+      "hours_from_start_to_reference": "Hours from start to reference.",
+      "regimen_summary": "Regimen summary."
+    }
+  },
+  "prior_antibiotic_courses": {
+    "description": "Prior antimicrobial courses.",
+    "columns": [
+      "drug",
+      "route",
+      "dose_val_rx",
+      "dose_unit_rx",
+      "doses_per_24_hrs",
+      "course_starttime",
+      "course_stoptime",
+      "course_duration_days",
+      "n_rows_merged",
+      "is_active_at_reference_time"
+    ],
+    "column_descriptions": {
+      "drug": "Drug.",
+      "route": "Administration route.",
+      "dose_val_rx": "Prescribed dose.",
+      "dose_unit_rx": "Dose unit.",
+      "doses_per_24_hrs": "Prescribed number of doses per 24 hours.",
+      "course_starttime": "Start of the derived prior course.",
+      "course_stoptime": "End of the derived prior course.",
+      "course_duration_days": "Derived course duration in days.",
+      "n_rows_merged": "Number of prescription rows in the course.",
+      "is_active_at_reference_time": "Whether the course remains active at the reference time."
+    }
+  },
+  "allergy": {
+    "description": "Recorded allergy extraction and associated note identifier.",
+    "columns": [
+      "note_id",
+      "allergies_text"
+    ],
+    "column_descriptions": {
+      "note_id": "Identifier of the associated clinical note.",
+      "allergies_text": "Extracted allergy text; empty if unknown."
+    }
+  },
+  "vitals": {
+    "description": "Observations of the displayed vital variables in the prepared 48-hour window.",
+    "columns": [
+      "charttime",
+      "heart_rate",
+      "sbp",
+      "dbp",
+      "mbp",
+      "resp_rate",
+      "temperature",
+      "spo2"
+    ],
+    "column_descriptions": {
+      "charttime": "Recorded observation or examination time.",
+      "heart_rate": "Heart rate, beats/min.",
+      "sbp": "Systolic blood pressure, mmHg.",
+      "dbp": "Diastolic blood pressure, mmHg.",
+      "mbp": "Mean blood pressure, mmHg.",
+      "resp_rate": "Respiratory rate, breaths/min.",
+      "temperature": "Temperature, degrees Celsius.",
+      "spo2": "Oxygen saturation, percent."
+    }
+  },
+  "labs": {
+    "description": "WBC and renal results in the prepared 48-hour window.",
+    "columns": [
+      "_time",
+      "label",
+      "lab_group",
+      "value",
+      "valuenum",
+      "flag",
+      "ref_range_lower",
+      "ref_range_upper"
+    ],
+    "column_descriptions": {
+      "_time": "Lab observation time used for selection.",
+      "label": "Laboratory test name.",
+      "lab_group": "WBC/renal grouping used by the clinical summary.",
+      "value": "Recorded or calculated value.",
+      "valuenum": "Numerical laboratory result.",
+      "flag": "Recorded result flag.",
+      "ref_range_lower": "Lower reference limit.",
+      "ref_range_upper": "Upper reference limit."
+    }
+  },
+  "radiology": {
+    "description": "Imaging metadata and complete report text in the selected seven-day window.",
+    "columns": [
+      "charttime",
+      "storetime",
+      "note_id",
+      "note_type",
+      "description",
+      "exam_name",
+      "text"
+    ],
+    "column_descriptions": {
+      "charttime": "Recorded observation or examination time.",
+      "storetime": "Recorded result update time.",
+      "note_id": "Identifier of the associated clinical note.",
+      "note_type": "Note type.",
+      "description": "Description.",
+      "exam_name": "Examination name.",
+      "text": "Complete clinical report text."
+    }
+  },
+  "severity": {
+    "description": "Calculated clinical signals; multi-part values occupy separate ordered rows.",
+    "columns": [
+      "signal",
+      "position",
+      "value"
+    ],
+    "column_descriptions": {
+      "signal": "Clinical signal name.",
+      "position": "Order within a multi-part signal value.",
+      "value": "Recorded or calculated value."
+    }
+  },
+  "severity_measurements": {
+    "description": "Latest measurements used for severity calculations.",
+    "columns": [
+      "measurement",
+      "time",
+      "value"
+    ],
+    "column_descriptions": {
+      "measurement": "Measurement variable used in severity assessment.",
+      "time": "Time of the measurement.",
+      "value": "Recorded or calculated value."
+    }
+  }
+}

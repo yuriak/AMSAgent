@@ -15,15 +15,16 @@ from ...preparation import (
 )
 from .preparation import prepare_case
 from .render import AlfContext
-from .source import load_canonical_workbook
+from .source import AlfSource, WorkbookAlfSource
 from .workspace import write_workspace
 
 
 def prepare_alf(
-    source: Path, *, cohort_accession: str, review_time: datetime, output: Path
+    source: Path | AlfSource, *, cohort_accession: str, review_time: datetime, output: Path
 ) -> PreparedRun:
     """Prepare the selected culture at the source's established rapid-report reference."""
-    frames, source_audit = load_canonical_workbook(source)
+    backend = source if hasattr(source, "load") else WorkbookAlfSource(source)
+    frames, source_audit = backend.load()
     bundle = prepare_case(frames, cohort_accession)
     if pd.Timestamp(review_time.replace(tzinfo=None)) != pd.Timestamp(bundle["reference_time"]):
         raise ValueError("Review time must match the selected rapid-report reference time")

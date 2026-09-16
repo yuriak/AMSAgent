@@ -1,99 +1,153 @@
-"""Clinical domain records and summaries from a single MIMIC snapshot."""
+"""Explicit clinical projections; internal state is never serialized wholesale."""
 
-from dataclasses import fields, is_dataclass
-from datetime import date, datetime
-from decimal import Decimal
+import json
+from importlib.resources import files
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
+from jinja2 import Environment, StrictUndefined
 
-from ...preparation import canonical_json
-
-DOMAINS = (
-    "anchor",
-    "bcx",
-    "history",
-    "patient",
-    "antibiotics",
-    "allergy",
-    "vitals",
-    "labs",
-    "radiology",
-)
-INTERNAL_FIELDS = {
-    "prior_courses_negative_duration_count",
-    "prior_courses_negative_duration_indices",
-}
+SCHEMA = json.loads(files(__package__).joinpath("resources/workspace_schema.json").read_text())
 
 
-def clinical_value(value):
-    if is_dataclass(value):
-        return {
-            f.name: clinical_value(getattr(value, f.name))
-            for f in fields(value)
-            if f.name not in INTERNAL_FIELDS
-        }
-    if isinstance(value, pd.DataFrame):
-        return {
-            "columns": list(value.columns),
-            "records": [clinical_value(row) for row in value.to_dict(orient="records")],
-        }
-    if isinstance(value, dict):
-        return {str(k): clinical_value(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [clinical_value(v) for v in value]
-    if value is None or value is pd.NaT or value is pd.NA:
-        return None
-    if isinstance(value, Decimal):
-        return str(value)
-    if isinstance(value, np.generic):
-        return clinical_value(value.item())
-    if isinstance(value, (datetime, date)):
-        return value.isoformat()
-    if pd.isna(value):
-        return None
-    return value
+def _record(obj, columns):
+    return {name: getattr(obj, name, None) for name in columns if hasattr(obj, name)}
+
+
+def _project(frame, columns):
+    return (pd.DataFrame() if frame is None else frame).reindex(columns=columns).copy()
+
+
+def clinical_tables(snapshot):
+    s = snapshot
+    tables = {}
+    tables["patient"] = pd.DataFrame(
+        [
+            {
+                "subject_id": s.subject_id,
+                "hadm_id": s.hadm_id,
+                **_record(s.patient, SCHEMA["patient"]["columns"]),
+            }
+        ]
+    )
+    tables["culture"] = pd.DataFrame(
+        [{"micro_specimen_id": s.micro_specimen_id, **_record(s.bcx, SCHEMA["culture"]["columns"])}]
+    )
+    details = []
+    for kind, values in [
+        ("organism", s.bcx.organism_list),
+        ("test", s.bcx.test_name_list),
+        ("comment", s.bcx.comments_list),
+    ]:
+        details.extend(
+            {"micro_specimen_id": s.micro_specimen_id, "kind": kind, "value": v}
+            for v in values or []
+        )
+    tables["culture_details"] = pd.DataFrame(details)
+    tables["culture_results"] = _project(s.bcx.result_rows, SCHEMA["culture_results"]["columns"])
+    tables["history_summary"] = pd.DataFrame(
+        [_record(s.history, SCHEMA["history_summary"]["columns"])]
+    )
+    tables["specimens_24h"] = pd.DataFrame(
+        {"micro_specimen_id": s.history.set_specimen_ids_24h or []}
+    )
+    summaries = []
+    history_details = []
+    prior = s._raw.get("micro_prev_bcx_7d")
+    if prior is not None and not prior.empty:
+        for sid, group in prior.groupby("micro_specimen_id"):
+            status, reason = s._derive_specimen_status(group)
+            row = {
+                "window": "blood_7d",
+                "micro_specimen_id": sid,
+                "collection_time": group["_sampletime"].min(),
+                "spec_type_desc": s._first_nonnull(group["spec_type_desc"])
+                if "spec_type_desc" in group
+                else None,
+                "status": status,
+                "status_reason": reason,
+                "num_species": len(s._safe_unique_str_list(group["org_name"]))
+                if "org_name" in group
+                else 0,
+                "has_susceptibility": bool("ab_name" in group and group["ab_name"].notna().any()),
+            }
+            summaries.append(row)
+            for kind, column in [
+                ("organism", "org_name"),
+                ("test", "test_name"),
+                ("comment", "comments"),
+            ]:
+                history_details.extend(
+                    {"window": "blood_7d", "micro_specimen_id": sid, "kind": kind, "value": v}
+                    for v in (s._safe_unique_str_list(group[column]) if column in group else [])
+                )
+    for window, records in [
+        ("other_7d", s.history.prev_pos_diff_source_list_7days),
+        ("positive_183d", s.history.prev_pos_6months_list),
+    ]:
+        for record in records or []:
+            summaries.append(
+                {"window": window, **{k: v for k, v in record.items() if k != "species"}}
+            )
+            history_details.extend(
+                {
+                    "window": window,
+                    "micro_specimen_id": record["micro_specimen_id"],
+                    "kind": "organism",
+                    "value": v,
+                }
+                for v in record.get("species", [])
+            )
+    tables["history_cultures"] = pd.DataFrame(summaries)
+    tables["history_details"] = pd.DataFrame(history_details)
+    ast = []
+    for window, frame in [
+        ("blood_7d", s.history.prev_pos_7days_ast_rows),
+        ("positive_183d", s.history.prev_pos_6months_ast_rows),
+    ]:
+        selected = _project(frame, [c for c in SCHEMA["history_ast"]["columns"] if c != "window"])
+        selected.insert(0, "window", window)
+        ast.append(selected)
+    tables["history_ast"] = pd.concat(ast, ignore_index=True)
+    tables["current_antibiotics"] = s.antibiotics.current
+    tables["prior_antibiotic_courses"] = s.antibiotics.prior_courses
+    tables["allergy"] = pd.DataFrame(
+        [{"note_id": s.allergy.note_id, "allergies_text": s.allergy.allergies_text}]
+    )
+    tables["vitals"] = s.vitals.window_48h
+    tables["labs"] = s.labs.wcc_renal_window_48h
+    radiology = s.radiology.window
+    radiology = pd.DataFrame() if radiology is None else radiology.copy()
+    text = next((col for col in ["text", "report", "note_text"] if col in radiology), None)
+    if text and text != "text":
+        radiology["text"] = radiology[text]
+    tables["radiology"] = radiology
+    signals = []
+    for name, value in s._compute_unwellness_signals()["summary_items"]:
+        values = value if isinstance(value, (list, tuple)) else [value]
+        signals.extend(
+            {"signal": name, "position": i, "value": s._fmt_scalar(v)}
+            for i, v in enumerate(values, 1)
+        )
+    tables["severity"] = pd.DataFrame(signals)
+    tables["severity_measurements"] = pd.DataFrame(
+        [
+            {"measurement": name, "time": v.get("time"), "value": v.get("value")}
+            for name, v in s._latest_clinical_measurements().items()
+        ]
+    )
+    return {name: _project(tables[name], spec["columns"]) for name, spec in SCHEMA.items()}
 
 
 def write_workspace(snapshot, context: str, workspace: Path):
     (workspace / "data").mkdir(parents=True)
-    dictionary = [
-        "# Data Dictionary",
-        "",
-        "`clinical_summary.md` presents the culture, patient, medication, observation and imaging findings.",
-        "The JSON files contain clinical domain facts and record tables. A table has `columns` and `records`.",
-        "Null denotes an unavailable value; empty record lists denote no records in the selected domain window.",
-        "Identifiers link records: subject_id identifies the patient, hadm_id the admission, micro_specimen_id the culture, stay_id the ICU stay, and note_id the note.",
-        "`charttime` (or `chartdate`) is the recorded collection/observation time; `storetime` is the recorded result update time.",
-        "`_sampletime` is charttime with chartdate fallback; `_storetime` is the parsed result update time.",
-        "Microbiology `ab_name` and `interpretation` are the tested antibiotic and susceptibility interpretation; dilution fields preserve reported quantitative results.",
-        "Prescription dose_val_rx, dose_unit_rx, route and doses_per_24_hrs describe dose, unit, route and frequency; starttime/stoptime describe the prescription interval.",
-        "Lab itemid links labels and units; value/valuenum preserve recorded text/numeric results. Vital units: heart_rate in beats/min, resp_rate in breaths/min, sbp/dbp/mbp in mmHg, temperature in degrees Celsius and spo2 in percent.",
-        "`intime`/`outtime` delimit a stay or transfer; reference_time is the domain review anchor. Lookback values specify the selected window.",
-        "`_time` is the observation time used for lab selection; lab_group labels the reported WBC/renal grouping.",
-        "Current medications and merged prior courses are separate; course start/end, duration and rows_merged describe the recorded prescription intervals.",
-        "Microbiology test_seq identifies the test sequence; org_name and isolate_num identify the organism and isolate. Comments retain report text.",
-        "Radiology text is in window.records; detail_window records link to the same note_id and provide field_name/field_value details.",
-        "Decimal-valued results may be JSON strings to preserve all recorded digits.",
-        "",
-    ]
-    descriptions = {
-        "anchor": "Collection, preliminary and final culture times.",
-        "bcx": "Current culture specimen facts, organisms, comments, result rows and susceptibility rows.",
-        "history": "Culture-set counts, prior positive cultures, other-source cultures and historical AST.",
-        "patient": "Patient identity, admission status and selected hospital location.",
-        "antibiotics": "Current prescriptions, prior prescriptions and merged courses with their timing.",
-        "allergy": "Extracted allergy text and the originating note identifier and time.",
-        "vitals": "Vital observations in the selected reference window.",
-        "labs": "Laboratory records, labelled records, and WBC/renal records in the selected reference window.",
-        "radiology": "Radiology notes and associated detail records in the selected reference window.",
-    }
-    for domain in DOMAINS:
-        payload = clinical_value(getattr(snapshot, domain))
-        (workspace / "data" / (domain + ".json")).write_text(
-            canonical_json(payload) + "\n", encoding="utf-8"
-        )
-        dictionary.extend([f"## data/{domain}.json", "", descriptions[domain], ""])
+    for name, frame in clinical_tables(snapshot).items():
+        frame.to_csv(workspace / "data" / f"{name}.csv", index=False)
+    template = files(__package__).joinpath("resources/data_dictionary.md.j2").read_text()
+    dictionary = (
+        Environment(undefined=StrictUndefined, autoescape=False)
+        .from_string(template)
+        .render(tables=SCHEMA)
+    )
+    (workspace / "DATA_DICTIONARY.md").write_text(dictionary, encoding="utf-8")
     (workspace / "clinical_summary.md").write_text(context, encoding="utf-8")
-    (workspace / "DATA_DICTIONARY.md").write_text("\n".join(dictionary), encoding="utf-8")

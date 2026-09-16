@@ -1,8 +1,10 @@
 """Export the ALF clinical tables, keeping source audit outside the workspace."""
 
+from importlib.resources import files
 from pathlib import Path
 
 import pandas as pd
+from jinja2 import Environment, StrictUndefined
 
 from .workspace_fields import AGENT_TABLE_SPECS, LAB_RESULT_TYPE_SET
 
@@ -42,26 +44,16 @@ def export_table(bundle, spec):
 
 def write_workspace(bundle: dict, workspace: Path) -> dict:
     (workspace / "data").mkdir(parents=True)
-    dictionary = [
-        "# Data Dictionary",
-        "",
-        "`data/review.json` identifies the culture collection and review times.",
-        "Row `id` identifies a record within its own CSV file.",
-        "Historical susceptibility accession links to microbiology culture accession.",
-        "Current culture evidence is in anchor_reports; report accession may differ from the case accession.",
-        "An examination can be recorded before its report text is available.",
-        "",
-    ]
     audit = {}
     for spec in AGENT_TABLE_SPECS:
         frame, mapping = export_table(bundle, spec)
         frame.to_csv(workspace / "data" / spec.filename, index=False)
         audit[spec.filename] = mapping
-        dictionary += [f"## data/{spec.filename}", "", spec.description, ""]
-        dictionary += [
-            f"- `{column}`: {description}"
-            for column, description in spec.column_descriptions.items()
-        ]
-        dictionary.append("")
-    (workspace / "DATA_DICTIONARY.md").write_text("\n".join(dictionary), encoding="utf-8")
+    template = files(__package__).joinpath("resources/data_dictionary.md.j2").read_text()
+    dictionary = (
+        Environment(undefined=StrictUndefined, autoescape=False)
+        .from_string(template)
+        .render(specs=AGENT_TABLE_SPECS)
+    )
+    (workspace / "DATA_DICTIONARY.md").write_text(dictionary, encoding="utf-8")
     return audit

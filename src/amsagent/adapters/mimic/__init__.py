@@ -1,4 +1,4 @@
-"""MIMIC-IV clinical adaptation with injectable SQL retrieval."""
+"""MIMIC-IV clinical adaptation with injectable semantic source retrieval."""
 
 from collections.abc import Callable
 from datetime import datetime
@@ -13,12 +13,13 @@ from ...preparation import (
     PreparedRun,
     seal_prepared_run,
 )
+from .backends import MimicSource
 from .snapshot import MimicSnapshot
 from .workspace import write_workspace
 
 
 def prepare_mimic(
-    run_sql: Callable[[str], pd.DataFrame],
+    run_sql: MimicSource | Callable[[str], pd.DataFrame],
     *,
     subject_id: int,
     hadm_id: int,

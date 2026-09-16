@@ -1,4 +1,3 @@
-import json
 from datetime import timedelta
 
 import pandas as pd
@@ -52,11 +51,11 @@ def test_mimic_preserves_clinical_domains(tmp_path):
         assert fact in context
     assert "prescriptions" in source.calls and "vitalsign" in source.calls
     assert "chartevents" not in source.calls and "emar" not in source.calls
-    culture = json.loads((result.root / "workspace/data/bcx.json").read_text())
+    culture = pd.read_csv(result.root / "workspace/data/culture.csv").iloc[0].to_dict()
     assert culture["num_species"] == 2
-    assert culture["has_susceptibility"] is True
+    assert bool(culture["has_susceptibility"])
     assert (
-        json.loads((result.root / "workspace/data/allergy.json").read_text())["allergies_text"]
+        pd.read_csv(result.root / "workspace/data/allergy.csv").iloc[0]["allergies_text"]
         == "Penicillin: rash"
     )
     assert PreparedRun.load(result.root) == result
@@ -199,10 +198,12 @@ def test_mimic_selected_specimen_and_test_sequence(tmp_path):
         review_time=REVIEW,
         output=tmp_path / "out",
     )
-    culture = json.loads((result.root / "workspace/data/bcx.json").read_text())
-    assert culture["organism_list"] == ["Escherichia coli", "Klebsiella pneumoniae"]
-    assert len(culture["result_rows"]["records"]) == 3
-    assert all(row["micro_specimen_id"] == 301 for row in culture["result_rows"]["records"])
+    details = pd.read_csv(result.root / "workspace/data/culture_details.csv")
+    assert details.loc[details.kind.eq("organism"), "value"].tolist() == [
+        "Escherichia coli",
+        "Klebsiella pneumoniae",
+    ]
+    assert len(pd.read_csv(result.root / "workspace/data/culture_results.csv")) == 3
     with pytest.raises(ValueError):
         prepare_mimic(
             source,

@@ -7,13 +7,7 @@ import pandas as pd
 
 class SourceQueries:
     def fetch_microbiology_rows(self, run_sql):
-        sql = f"""
-        SELECT *
-        FROM `physionet-data.mimiciv_3_1_hosp.microbiologyevents`
-        WHERE subject_id = {self.subject_id}
-        AND hadm_id = {self.hadm_id}
-        """
-        df = self._query(run_sql, sql)
+        df = self._read_source(run_sql, "microbiologyevents")
 
         if not df.empty:
             df["_sampletime"] = self._sample_time(df)
@@ -34,32 +28,9 @@ class SourceQueries:
         return self._raw["micro_all"]
 
     def fetch_patient_admission_rows(self, run_sql):
-        patients = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.patients`
-            WHERE subject_id = {self.subject_id}
-            """,
-        )
-        admissions = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.admissions`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
-        transfers = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.transfers`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        patients = self._read_source(run_sql, "patients")
+        admissions = self._read_source(run_sql, "admissions")
+        transfers = self._read_source(run_sql, "transfers")
 
         if not transfers.empty:
             for col in ["intime", "outtime"]:
@@ -75,15 +46,7 @@ class SourceQueries:
         self._set_frame("transfers", transfers)
 
     def fetch_prescription_rows(self, run_sql):
-        df = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.prescriptions`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        df = self._read_source(run_sql, "prescriptions")
 
         if not df.empty:
             for col in ["starttime", "stoptime"]:
@@ -99,17 +62,9 @@ class SourceQueries:
     def fetch_discharge_note_rows(self, run_sql):
         """
         Pull discharge notes for this admission.
-        If your local note table name differs, only this SQL needs to change.
+        Physical table mapping belongs to the source backend.
         """
-        df = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_note.discharge`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        df = self._read_source(run_sql, "discharge")
 
         if not df.empty:
             for col in ["charttime", "storetime"]:
@@ -120,15 +75,7 @@ class SourceQueries:
         return df
 
     def fetch_vital_sign_rows(self, run_sql):
-        df_icu = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_icu.icustays`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        df_icu = self._read_source(run_sql, "icustays")
         if not df_icu.empty:
             for col in ["intime", "outtime"]:
                 if col in df_icu.columns:
@@ -147,30 +94,14 @@ class SourceQueries:
             self.vitals.has_data = False
             return
 
-        stay_ids_sql = ", ".join(str(int(x)) for x in stay_ids)
-        df_vs = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_derived.vitalsign`
-            WHERE stay_id IN ({stay_ids_sql})
-            """,
-        )
+        df_vs = self._read_source(run_sql, "vitalsign", ids=stay_ids)
         if not df_vs.empty and "charttime" in df_vs.columns:
             df_vs["charttime"] = pd.to_datetime(df_vs["charttime"], errors="coerce")
         self._set_frame("vitalsign", df_vs)
         self.vitals.has_data = bool(not df_vs.empty)
 
     def fetch_labevent_rows(self, run_sql):
-        df = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_3_1_hosp.labevents`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        df = self._read_source(run_sql, "labevents")
         if not df.empty:
             if "charttime" in df.columns:
                 df["charttime"] = pd.to_datetime(df["charttime"], errors="coerce")
@@ -195,15 +126,7 @@ class SourceQueries:
         self.labs.has_data = bool(not df.empty)
 
     def fetch_radiology_rows(self, run_sql):
-        df = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_note.radiology`
-            WHERE subject_id = {self.subject_id}
-            AND hadm_id = {self.hadm_id}
-            """,
-        )
+        df = self._read_source(run_sql, "radiology")
         if not df.empty:
             for col in ["charttime", "storetime"]:
                 if col in df.columns:
@@ -225,16 +148,14 @@ class SourceQueries:
             self._set_frame("radiology_detail", pd.DataFrame())
             return
 
-        note_ids_sql = ", ".join("'{}'".format(x.replace('"', '""')) for x in note_ids)
-        df_detail = self._query(
-            run_sql,
-            f"""
-            SELECT *
-            FROM `physionet-data.mimiciv_note.radiology_detail`
-            WHERE note_id IN ({note_ids_sql})
-            """,
-        )
+        df_detail = self._read_source(run_sql, "radiology_detail", ids=note_ids)
         self._set_frame("radiology_detail", df_detail)
 
-    def _query(self, run_sql, sql: str) -> pd.DataFrame:
-        return run_sql(sql).copy()
+    def _read_source(self, source, table, *, ids=None):
+        from .backends import as_source
+
+        return (
+            as_source(source)
+            .read_table(table, subject_id=self.subject_id, hadm_id=self.hadm_id, ids=ids)
+            .copy()
+        )
