@@ -8,45 +8,38 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv python install 3.12
+uv sync --locked --managed-python
+```
+
+Optional source-adapter dependencies can be added when needed:
+
+```bash
 uv sync --locked --managed-python --extra bigquery --extra excel
 ```
 
-See [environment setup](docs/environment.md) for dependency groups, Google
-authentication, and cluster use. BigQuery and Excel extras are not needed for
-the synthetic core demonstration.
+See [environment setup](docs/environment.md) for dependency groups and cluster notes.
 
-## Run the synthetic core
+## Run the bundled example
 
 ```bash
-uv run --locked --extra bigquery --extra excel python -m amsagent demo \
-  --engine both --output ./demo-output
+uv run --locked python -m amsagent demo --engine both --output ./demo-output
 ```
 
-Use a new output directory on each invocation. The command prepares one invented
-case and executes two independent Analysis Runs from the same PreparedRun:
+Use a new output directory on each invocation. The command prepares one example case and executes two independent Analysis Runs from the same PreparedRun:
 
 ```text
-Synthetic source + caller's case/specimen/time
-  → Synthetic Site Adapter → PreparedRun
+source + caller-selected case/specimen/time
+  → Site Adapter → PreparedRun
       ├─ Compiled Patient Context → LLM Reasoning Engine
       └─ Case Workspace          → Agentic Reasoning Engine
   → Clinical Review Report → shared parser / structural validator
 ```
 
-Both engines must produce all 24 canonical tasks (M1–M6, E1–E10, F1–F8).
-Inspect `prepared/prepared.json`, `runs/llm/report.md`, `runs/agentic/report.md`,
-and each Run's `result.json` beneath the output directory. Agent inspection
-artifacts are under `runs/agentic/attempts/0001/workspace/scratch/`.
+Both paths produce all 24 clinical task sections (M1–M6, E1–E10, F1–F8).
 
-**This milestone uses deterministic test backends.** They consume real synthetic
-input artifacts and exercise different execution paths, but perform no clinical
-reasoning and make no model calls. Reports are software-contract demonstrations,
-not clinical assessments. No credentials, network, GPU, database, parent
-repository, or Slurm installation is needed to run the example.
+Inspect `prepared/prepared.json`, `runs/llm/report.md`, `runs/agentic/report.md`, and each Run's `result.json` beneath the output directory.
 
 ## Develop and verify
-
-After activating `.venv`:
 
 ```bash
 python -m pytest -q
@@ -55,11 +48,8 @@ ruff format --check src tests
 uv build
 ```
 
-The project is a normal `src/amsagent` package. Task, instruction and example
-resources are included in the wheel; `python -m amsagent demo` also works outside
-the source checkout after installation.
+The project uses a normal `src/amsagent` package layout. Task, instruction and example resources are included in the wheel, and `python -m amsagent demo` works outside a source checkout after installation.
 
-See [core contracts and Python usage](docs/core.md) and the
-[synthetic example](examples/synthetic/README.md). Real Site Adapters, model/API
-backends, untrusted agent execution, Clinical Knowledge/RAG, application services,
-clinician UI and clinical evaluation are deferred.
+See [core contracts and Python usage](docs/core.md) and the [bundled example](examples/synthetic/README.md).
+
+Current implementation priority is faithful migration of the MIMIC and ALF reference Site Adapters. Clinical Knowledge/RAG and the full Application Shell remain later milestones.
