@@ -15,10 +15,7 @@ from ..preparation import (
 
 
 def _time(value: str) -> datetime:
-    result = datetime.fromisoformat(value)
-    if result.utcoffset() is None:
-        raise ValueError("Synthetic source timestamps must include a timezone")
-    return result
+    return datetime.fromisoformat(value).replace(tzinfo=None)
 
 
 def prepare_synthetic(
@@ -30,8 +27,7 @@ def prepare_synthetic(
     output: Path,
 ) -> PreparedRun:
     """Resolve a caller-selected synthetic case and filter on its availability time."""
-    if review_time.utcoffset() is None:
-        raise ValueError("Review time must include a timezone")
+    comparison_time = review_time.replace(tzinfo=None)
     payload = json.loads(source.read_text(encoding="utf-8"))
     if payload.get("synthetic") is not True:
         raise ValueError("This adapter accepts explicitly synthetic fixtures only")
@@ -45,13 +41,13 @@ def prepare_synthetic(
     specimen = specimens[0]
     if specimen["type"] != "blood" or specimen["positive"] is not True:
         raise ValueError("The specified trigger must be a positive blood specimen")
-    if _time(specimen["available_at"]) > review_time:
+    if _time(specimen["available_at"]) > comparison_time:
         raise ValueError("The specified trigger is not available at review time")
     records = case["records"]
     if len({r["id"] for r in records}) != len(records):
         raise ValueError("Synthetic record IDs must be unique")
     visible = sorted(
-        (r for r in records if _time(r["available_at"]) <= review_time),
+        (r for r in records if _time(r["available_at"]) <= comparison_time),
         key=lambda r: (_time(r["available_at"]), r["id"]),
     )
     snapshot = {

@@ -1,3 +1,4 @@
+# ruff: noqa: DTZ001 -- source-local clocks are deliberately supported
 import json
 from datetime import datetime
 from importlib.resources import files
@@ -46,7 +47,10 @@ def test_review_time_is_supplied_and_source_specific(tmp_path):
     later = prepare(
         source, tmp_path / "later", review_time=datetime.fromisoformat("2026-01-02T09:00:00+00:00")
     )
-    assert "Later microbiology update: organism identified as Escherichia coli." in later.context.read(later.root)
+    assert (
+        "Later microbiology update: organism identified as Escherichia coli."
+        in later.context.read(later.root)
+    )
     assert early.id != later.id
     with pytest.raises(ValueError, match="not available"):
         prepare(
@@ -61,7 +65,6 @@ def test_review_time_is_supplied_and_source_specific(tmp_path):
     [
         {"case_id": "absent"},
         {"specimen_id": "absent"},
-        {"review_time": datetime(2026, 1, 1)},
     ],
 )
 def test_rejects_invalid_request_without_selecting_a_fallback(tmp_path, overrides):
@@ -130,3 +133,24 @@ def test_identical_preparation_is_relocatable_and_not_overwritten(tmp_path):
     assert first.artifacts == second.artifacts
     with pytest.raises(FileExistsError):
         prepare(source, first.root)
+
+
+def test_naive_source_clock_survives_preparation_and_reload(tmp_path):
+    source, payload = source_fixture(tmp_path)
+    for case in payload["cases"]:
+        for item in case["specimens"] + case["records"]:
+            item["available_at"] = (
+                datetime.fromisoformat(item["available_at"]).replace(tzinfo=None).isoformat()
+            )
+    source.write_text(json.dumps(payload))
+    result = prepare(source, tmp_path / "naive", review_time=datetime(2026, 1, 1, 10))
+    assert PreparedRun.load(result.root).review_time == datetime(2026, 1, 1, 10)
+    assert result.review_time.tzinfo is None
+    assert len(json.loads((result.root / "workspace/data/case.json").read_text())["records"]) == 3
+
+
+def test_naive_review_accepts_fixture_with_offset_timestamps(tmp_path):
+    source, _ = source_fixture(tmp_path)
+    result = prepare(source, tmp_path / "no_offset", review_time=datetime(2026, 1, 1, 10))
+    assert result.review_time == datetime(2026, 1, 1, 10)
+    assert len(json.loads((result.root / "workspace/data/case.json").read_text())["records"]) == 3

@@ -16,6 +16,7 @@ dependencies = [
     "pandas>=2.2,<3",
     "pydantic>=2.10,<3",
     "pyyaml>=6,<7",
+    "tabulate>=0.9,<1",
 ]
 
 [project.optional-dependencies]
@@ -45,7 +46,8 @@ namespaces = false
 
 [tool.setuptools.package-data]
 amsagent = ["resources/tasks/*.json", "resources/llm/*.md", "resources/agentic/*.md",
-            "resources/examples/*.json"]
+            "resources/examples/*.json", "adapters/mimic/templates/*.j2",
+            "adapters/alf/templates/*.j2"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

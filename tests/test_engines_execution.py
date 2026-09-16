@@ -163,7 +163,9 @@ async def test_invalid_report_keeps_candidate_but_no_final(prepared, tasks, tmp_
 
 
 @pytest.mark.parametrize("target", ["data/case.json", "TASKS.md", "unexpected.txt"])
-async def test_agent_input_mutation_or_wrong_output_location_fails(prepared, tasks, tmp_path, target):
+async def test_agent_input_mutation_or_wrong_output_location_fails(
+    prepared, tasks, tmp_path, target
+):
     class MutatingRunner(DeterministicAgentRunner):
         async def run(self, request):
             response = await super().run(request)

@@ -116,8 +116,6 @@ class PreparedRun:
         if payload["schema_version"] != "1":
             raise ValueError("Unsupported PreparedRun schema")
         review_time = datetime.fromisoformat(payload["review_time"])
-        if review_time.utcoffset() is None:
-            raise ValueError("Review time must include a timezone")
         context = CompiledPatientContext(**payload["context"])
         workspace = CaseWorkspace(**payload["workspace"])
         artifact_path(root, context.path)
@@ -153,8 +151,6 @@ def seal_prepared_run(
     functions converge here only after producing both required representations.
     """
     root = root.resolve()
-    if review_time.utcoffset() is None:
-        raise ValueError("Review time must include a timezone")
     if not adapter.name or not adapter.version or not locator:
         raise ValueError("Adapter identity and source locator are required")
     if not all(isinstance(k, str) and isinstance(v, str) and k and v for k, v in locator.items()):

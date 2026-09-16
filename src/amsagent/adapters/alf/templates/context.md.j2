@@ -1,0 +1,159 @@
+# BCx Context Report
+
+- **Case ID:** {{ case_id }}
+
+## 1. Culture Review Anchor
+
+{{ anchor_kv }}
+{% if mismatch_note %}
+
+{{ mismatch_note }}
+{% endif %}
+
+---
+
+## 2. Patient Identity, Admission and Location
+
+{{ patient_kv }}
+
+---
+
+## 3. Blood Culture Findings
+
+{{ bcx_kv }}
+
+### AST Notation
+
+{{ ast_notation_md }}
+
+### Complete Blood Culture Reports Available by Reference Time
+
+{% for report in anchor_report_bodies %}
+#### Anchor Report {{ report.number }}{% if report.selected %} — Selected report at Reference time{% endif %}
+
+- **Document time:** {{ report.document_time }}
+
+```text
+{{ report.text }}
+```
+
+{% endfor %}
+---
+
+## 4. Recent Microbiology History
+
+{{ history_kv }}
+
+### Other Positive Blood Culture Records in the 24 Hours Before This Set
+
+{{ prior_24h_bcx_md }}
+
+### Previous Positive Blood Cultures in the Prior 7 Days
+
+{{ prior_bcx_md }}
+
+### Other-Source Positive Cultures in the Prior 7 Days
+
+{{ other_positive_md }}
+
+### Positive Microbiology in the Prior 6 Months
+
+{{ positive_6m_md }}
+
+### Historical Susceptibility Results
+
+{{ historical_ast_md }}
+
+---
+
+## 5. Antibiotic Context
+
+{{ abx_kv }}
+
+### Antibiotics Active at Reference Time
+
+{{ active_abx_md }}
+
+### Administrations in the 24 Hours Before Reference Time
+
+{{ recent_abx_md }}
+
+### Earlier Administrations
+
+{{ earlier_abx_md }}
+
+---
+
+## 6. Allergy Context
+
+{{ allergy_kv }}
+
+{{ allergy_md }}
+
+---
+
+## 7. Vital Signs
+
+{{ vitals_kv }}
+
+### Core Vital Observations Closest to BCx Collection
+
+{{ collection_vitals_md }}
+
+### Core Vital Timeline in the Prior 48 Hours
+
+Cell format is `value [lower limit–upper limit] (normalcy)`.
+
+#### Haemodynamic Observations
+
+{{ hemodynamic_vitals_wide_md }}
+
+#### Respiratory and Temperature Observations
+
+{{ respiratory_temperature_vitals_wide_md }}
+
+### Other Bedside Observations in the Prior 48 Hours
+
+{{ other_results_wide_md }}
+
+---
+
+## 8. Blood Tests
+
+{{ labs_kv }}
+
+### Latest Laboratory Result by Type
+
+{{ latest_labs_md }}
+
+### WBC, Renal Function and CRP Timeline
+
+{{ focused_labs_wide_md }}
+
+---
+
+## 10. Radiology Context
+
+{{ radiology_kv }}
+
+### Radiology Examinations by Reference Time
+
+{{ radiology_metadata_md }}
+
+### Detailed Radiology Reports from the Prior 7 Days
+
+{% if radiology_reports %}
+{% for report in radiology_reports %}
+#### Radiology Report {{ report.number }} — {{ report.type }}
+
+- **Performed:** {{ report.performed }}
+- **Verified:** {{ report.verified }}
+
+```text
+{{ report.text }}
+```
+
+{% endfor %}
+{% else %}
+_No radiology report performed in the prior seven days was available by Reference time._
+{% endif %}

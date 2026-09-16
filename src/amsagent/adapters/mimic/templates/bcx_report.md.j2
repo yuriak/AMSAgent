@@ -1,0 +1,163 @@
+# BCx Context Report
+
+- **Subject ID:** {{ subject_id }}
+- **Hospital admission ID:** {{ hadm_id }}
+- **Blood culture specimen ID:** {{ micro_specimen_id }}
+
+## 1. Culture Review Anchor
+
+{{ anchor_intro }}
+
+{{ anchor_kv }}
+
+---
+
+## 2. Patient Identity, Admission and Location Context
+
+{{ patient_kv }}
+
+---
+
+## 3. Blood Culture Findings
+
+{{ bcx_kv }}
+
+### Full Current Specimen Table
+
+{{ current_specimen_table_md }}
+
+---
+
+## 4. Recent Microbiology History
+
+{{ history_kv }}
+
+### Prior Blood Cultures in Prior 7 Days
+
+{{ prior_bcx_7d_md }}
+
+### Prior Blood Cultures in Prior 7 Days - AST (S/I/R)
+
+{{ prior_bcx_7d_ast_md }}
+{% if has_other_pos_7d %}
+
+### Other Positive Cultures in Prior 7 Days
+
+{{ other_pos_7d_md }}
+{% endif %}
+{% if has_pos_6m %}
+
+### Positive Microbiology in Prior 6 Months
+
+{{ pos_6m_md }}
+{% endif %}
+
+### Positive Microbiology in Prior 6 Months - AST (S/I/R)
+
+{{ pos_6m_ast_md }}
+
+---
+
+## 5. Antibiotic Context
+
+{{ abx_kv }}
+
+### Active Antibiotics at Reference Time
+
+{{ active_abx_md }}
+
+### Prior Antibiotic Courses
+
+{{ prior_abx_courses_md }}
+
+---
+
+## 6. Allergy Context
+
+{{ allergy_kv }}
+
+### Extracted allergies:
+{{ allergy_text }}
+
+---
+
+## 7. Vital Signs Around Reference Time
+
+{{ vitals_kv }}
+
+{{ vitals_md }}
+
+---
+
+## 8. Blood Tests Around Reference Time
+
+{{ labs_kv }}
+
+{{ labs_md }}
+
+---
+## 9. Clinical Severity / Unwellness Signals
+
+### Latest Vital Signs Used for Calculation
+
+{{ severity_latest_vitals_md }}
+
+### Latest Labs Used for Calculation
+
+{{ severity_latest_labs_md }}
+
+### Signal Definitions and Calculation Rules
+
+- **General rule:** all calculated signals below are derived from the latest available measurement for each variable within the report window.  
+  - Vital signs are taken from the latest available value in the selected vital-sign window.  
+  - Laboratory values are taken from the latest available value in the selected lab window.  
+  - These signals are structured heuristics for contextual severity assessment only; they are not formal diagnoses.
+
+#### SIRS score
+- **Definition:** count of abnormal findings among 4 available components.
+- **Score format:** `x / 4`
+- **Components and thresholds:**
+  - **Temperature abnormal:** temperature **> 38.0°C** or **< 36.0°C**
+  - **Heart rate abnormal:** heart rate **> 90 /min**
+  - **Respiratory rate abnormal:** respiratory rate **> 20 /min**
+  - **WBC abnormal:** WBC **> 12** or **< 4**
+- **SIRS components met:** lists which of the above 4 components were abnormal.
+- **SIRS missing inputs:** lists any missing component(s) that could not be evaluated.
+
+#### qSOFA status
+- **Definition:** partial qSOFA-style calculation using only variables currently available in the report.
+- **Status format:** `x / 2 available components`
+- **Currently evaluated components:**
+  - **Respiratory rate >= 22 /min**
+  - **SBP <= 100 mmHg**
+- **Not currently available in this report:**
+  - **Altered mentation / GCS**
+- **qSOFA complete:** requires all three components, including mental status.
+- **qSOFA components met:** lists which of the available qSOFA components were abnormal.
+- **qSOFA missing inputs:** lists unavailable required input(s), currently mentation / GCS.
+
+#### Additional evidence flags
+- **Hypotension evidence:** positive if **SBP <= 100 mmHg** **or** **MBP < 65 mmHg**
+- **Tachypnea evidence:** positive if **respiratory rate >= 22 /min**
+- **Fever evidence:** positive if **temperature > 38.0°C**
+- **Hypothermia evidence:** positive if **temperature < 36.0°C**
+- **Tachycardia evidence:** positive if **heart rate > 90 /min**
+- **Hypoxemia evidence (SpO2 < 92):** positive if **SpO2 < 92**
+- **Leukocytosis evidence:** positive if **WBC > 12**
+- **Leukopenia evidence:** positive if **WBC < 4**
+- **Renal dysfunction evidence:** positive if **any** of the following is present:
+  - **Creatinine >= 2.0**
+  - **BUN > 20**
+  - **eGFR < 60**
+
+### Calculated Clinical Signals
+
+{{ severity_kv }}
+
+---
+
+## 10. Radiology Context
+
+{{ radiology_kv }}
+
+{{ radiology_md }}

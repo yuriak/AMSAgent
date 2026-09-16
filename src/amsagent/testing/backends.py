@@ -6,19 +6,20 @@ from ..engines.agentic import AgentRequest, AgentResponse
 from ..engines.llm import TaskRequest, TaskResponse
 
 
-def _first_context_fact(markdown: str) -> str:
+def _context_facts(markdown: str) -> str:
+    facts = []
     for line in markdown.splitlines():
         text = line.strip()
         if text.startswith("- ["):
-            return text.split("] ", 1)[-1]
-    return "No patient-specific record was available."
+            facts.append(text.split("] ", 1)[-1])
+    return " ".join(facts) or "No patient-specific record was available."
 
 
 class DeterministicTaskBackend:
     identity = "deterministic-task/2"
 
     async def complete(self, request: TaskRequest) -> TaskResponse:
-        fact = _first_context_fact(request.context_markdown)
+        fact = _context_facts(request.context_markdown)
         return TaskResponse(f"Available patient record: {fact}")
 
 

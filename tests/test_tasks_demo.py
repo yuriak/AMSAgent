@@ -20,7 +20,10 @@ def test_canonical_tasks_are_shared_and_resources_do_not_redefine_them(tasks):
     assert tasks.tasks[17].id == "F2"
     assert "clinical syndrome" in tasks.tasks[17].question
     assert tasks.tasks[18].id == "F3"
-    assert tasks.tasks[21].question == "Suggest a potential oral antibiotic follow-on option for this patient"
+    assert (
+        tasks.tasks[21].question
+        == "Suggest a potential oral antibiotic follow-on option for this patient"
+    )
     assert tasks.tasks[22].question == "Suggest a total duration of therapy"
     assert "using your own clinical knowledge" not in tasks.to_json().lower()
     assert "run_python" not in tasks.to_json()
