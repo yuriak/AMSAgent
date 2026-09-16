@@ -1,126 +1,30 @@
 {
   "id": "blood-culture-ams",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tasks": [
-    {
-      "id": "M1",
-      "question": "Confirm patient details (3 points of identification: name, DOB and MRN)",
-      "considerations": "If any of the three identifiers cannot be found, report it as unavailable rather than inventing it."
-    },
-    {
-      "id": "M2",
-      "question": "Confirm unique laboratory specimen number (also known as the accession number)",
-      "considerations": ""
-    },
-    {
-      "id": "M3",
-      "question": "What are the details of the positive BCx?",
-      "considerations": "- Growth in aerobic, anaerobic, or both bottles?\n- Monomicrobial or polymicrobial (i.e. number of organism species report)?\n- Where was the blood drawn from (i.e. vein, or through a central venous catheter)?\n- How long did it take for the BCx to flag positive (from collection to flagging positive)?"
-    },
-    {
-      "id": "M4",
-      "question": "How many BCx sets have been collected from this patient within 24 hours of this set?",
-      "considerations": ""
-    },
-    {
-      "id": "M5",
-      "question": "Is this the first positive BCx for this patient, or has there been previous positive cultures in the last 7-days?",
-      "considerations": "- If previous positives, is this the same species or a different species?"
-    },
-    {
-      "id": "M6",
-      "question": "Are there any other positive cultures from the same patient collected from a different source in the last 7-days?",
-      "considerations": "- E.g., urine, aspirate, swab, sputum, etc.\n- A positive culture with the same organism from another site may support that site as the source of infection.\n- Other positive microbiology results from other sites may indicate an alternative source of infection or a concurrent infection at another site."
-    },
-    {
-      "id": "E1",
-      "question": "Is the patient admitted or not admitted to hospital?",
-      "considerations": "- Changes how to manage and how to contact.\n- If not admitted to hospital, it is unlikely anyone is checking the patient’s EMR."
-    },
-    {
-      "id": "E2",
-      "question": "What Unit is the patient admitted under and on what ward are they located",
-      "considerations": "- Could indicate other concurrent illness or comorbidity.\n- E.g., If admitted under hepatobiliary surgery = could predict a gastrointestinal source of the blood stream infection.\n- E.g., If admitted under the haematology unit = could predict febrile neutropenia."
-    },
-    {
-      "id": "E3",
-      "question": "What current antibiotic therapy are they on?",
-      "considerations": "- Choice of agent, dose, frequency, mode of administration.\n- **CRITICAL QUESTION:** Does the current antibiotics adequately cover the new BCx culture based on the rapid antibiotic susceptibility results?"
-    },
-    {
-      "id": "E4",
-      "question": "What prior antibiotic therapy have they received during the hospital admission?",
-      "considerations": "- Choice of agent and timeline (no. days, when started/stopped).\n- Has the patient received a single dose of another intravenous antibiotic or a course of oral antibiotics prior to the current therapy?\n- Has the patient been switch from another antibiotic due to intolerance, adverse event, drug interaction or a clinical suspicion of a new allergy?"
-    },
-    {
-      "id": "E5",
-      "question": "Does the patient have an allergies that would mean any specific class of antibiotics should be avoided?",
-      "considerations": "- Are any of the reported allergies a not consider “true” allergies (e.g., nausea is not an allergy, but an expect adverse reaction) and their document could be challenged?\n- Could a historical or vague penicillin allergy be challenged and does the patient qualify for specific penicillin allergy de-labelling?"
-    },
-    {
-      "id": "E6",
-      "question": "What are the current vital signs, and the vital signs in the preceding 48h and/or at the time the BCx was collected",
-      "considerations": "- Temperature, BP, HR, RR, O2 sats.\n- Assessment of how sick the patient current is and what is the trajectory of their illness (improved, same, worse)."
-    },
-    {
-      "id": "E7",
-      "question": "What are the results of their blood tests (white cell count, renal function)?",
-      "considerations": "- Raised (or very low) WCC supports infection.\n- Assessment of renal function is important for the dosing for some (but not all) antibiotics."
-    },
-    {
-      "id": "E8",
-      "question": "Are there older positive microbiology results (in the last 6 months)?",
-      "considerations": "- Is this a recurrent problem that could need a longer course of treatment and additional investigations.\n- Is there a history of antibiotic-resistant infections."
-    },
-    {
-      "id": "E9",
-      "question": "Have any radiology investigations been performed and report available?",
-      "considerations": "- Is the source of infection suggestion from these investigations?"
-    },
-    {
-      "id": "E10",
-      "question": "Review clinical notes",
-      "considerations": "- What are the patient’s symptoms?\n- What do the treating unit think is the problem?\n- Are there other concurrent medical conditions that would mean that standard treatment advice would not be appropriate for this patient?\n- E.g., immunocompromised, prosthetic material, indwelling urinary catheter, source control not obtained (i.e. abscess not drained), antibiotics required for another active infection."
-    },
-    {
-      "id": "F1",
-      "question": "Determine how unwell the patient is",
-      "considerations": "- If not clinically improving, would need advice to assess for unresolved source, reassess the diagnosis, and consider need for a longer course of antibiotics."
-    },
-    {
-      "id": "F2",
-      "question": "Consider what is the most likely clinical syndrome they have (e.g., pyelonephritis, cholecystitis)?",
-      "considerations": ""
-    },
-    {
-      "id": "F3",
-      "question": "What is the source of the bacteraemia?",
-      "considerations": ""
-    },
-    {
-      "id": "F4",
-      "question": "Conclude if the current antibiotics they are receiving will adequately to cover the new BCx result?",
-      "considerations": "- Is the dose and frequency correct?"
-    },
-    {
-      "id": "F5",
-      "question": "Should the current antibiotics be changed",
-      "considerations": "- Should therapy be escalated to a broader spectrum agent to cover this specific new BCx result?\n- Could therapy be changed to a narrower-spectrum agent?"
-    },
-    {
-      "id": "F6",
-      "question": "Using your own clinical knowledge, suggest a potential oral antibiotic follow-on option for this patient",
-      "considerations": "- The treating team must decide when an oral switch is clinically appropriate."
-    },
-    {
-      "id": "F7",
-      "question": "Using your own clinical knowledge, suggest a total duration of therapy",
-      "considerations": "- The duration of therapy is counted from the first day of effective antibiotic therapy.\n- Qualify the recommendation according to whether the patient is clinically responding and whether an alternative diagnosis requiring a longer duration of therapy has been identified."
-    },
-    {
-      "id": "F8",
-      "question": "Suggest if other investigations or interventions are required",
-      "considerations": "- E.g., additional radiology or microbiology investigations.\n- E.g., surgical source control.\n- E.g., referral to Infectious Diseases for a formal review."
-    }
+    {"id": "M1", "question": "Confirm patient details (3 points of identification: name, DOB and MRN)", "considerations": "If any of the three identifiers cannot be found, report it as unavailable rather than inventing it."},
+    {"id": "M2", "question": "Confirm unique laboratory specimen number (also known as the accession number)", "considerations": ""},
+    {"id": "M3", "question": "What are the details of the positive BCx?", "considerations": "- Growth in aerobic, anaerobic, or both bottles?\n- Monomicrobial or polymicrobial (i.e. number of organism species report)?\n- Where was the blood drawn from (i.e. vein, or through a central venous catheter)?\n- How long did it take for the BCx to flag positive (from collection to flagging positive)?"},
+    {"id": "M4", "question": "How many BCx sets have been collected from this patient within 24 hours of this set?", "considerations": ""},
+    {"id": "M5", "question": "Is this the first positive BCx for this patient, or has there been previous positive cultures in the last 7-days?", "considerations": "- If previous positives, is this the same species or a different species?"},
+    {"id": "M6", "question": "Are there any other positive cultures from the same patient collected from a different source in the last 7-days?", "considerations": "- E.g., urine, aspirate, swab, sputum, etc.\n- A positive culture with the same organism from another site may support that site as the source of infection.\n- Other positive microbiology results from other sites may indicate an alternative source of infection or a concurrent infection at another site."},
+    {"id": "E1", "question": "Is the patient admitted or not admitted to hospital?", "considerations": "- Changes how to manage and how to contact.\n- If not admitted to hospital, it is unlikely anyone is checking the patient’s EMR."},
+    {"id": "E2", "question": "What Unit is the patient admitted under and on what ward are they located", "considerations": "- Could indicate other concurrent illness or comorbidity.\n- E.g., If admitted under hepatobiliary surgery = could predict a gastrointestinal source of the blood stream infection.\n- E.g., If admitted under the haematology unit = could predict febrile neutropenia."},
+    {"id": "E3", "question": "What current antibiotic therapy are they on?", "considerations": "- Choice of agent, dose, frequency, mode of administration.\n- **CRITICAL QUESTION:** Does the current antibiotics adequately cover the new BCx culture based on the rapid antibiotic susceptibility results?"},
+    {"id": "E4", "question": "What prior antibiotic therapy have they received during the hospital admission?", "considerations": "- Choice of agent and timeline (no. days, when started/stopped).\n- Has the patient received a single dose of another intravenous antibiotic or a course of oral antibiotics prior to the current therapy?\n- Has the patient been switch from another antibiotic due to intolerance, adverse event, drug interaction or a clinical suspicion of a new allergy?"},
+    {"id": "E5", "question": "Does the patient have an allergies that would mean any specific class of antibiotics should be avoided?", "considerations": "- Are any of the reported allergies a not consider “true” allergies (e.g., nausea is not an allergy, but an expect adverse reaction) and their document could be challenged?\n- Could a historical or vague penicillin allergy be challenged and does the patient qualify for specific penicillin allergy de-labelling?"},
+    {"id": "E6", "question": "What are the current vital signs, and the vital signs in the preceding 48h and/or at the time the BCx was collected", "considerations": "- Temperature, BP, HR, RR, O2 sats.\n- Assessment of how sick the patient current is and what is the trajectory of their illness (improved, same, worse)."},
+    {"id": "E7", "question": "What are the results of their blood tests (white cell count, renal function)?", "considerations": "- Raised (or very low) WCC supports infection.\n- Assessment of renal function is important for the dosing for some (but not all) antibiotics."},
+    {"id": "E8", "question": "Are there older positive microbiology results (in the last 6 months)?", "considerations": "- Is this a recurrent problem that could need a longer course of treatment and additional investigations.\n- Is there a history of antibiotic-resistant infections."},
+    {"id": "E9", "question": "Have any radiology investigations been performed and report available?", "considerations": "- Is the source of infection suggestion from these investigations?"},
+    {"id": "E10", "question": "Review clinical notes", "considerations": "- What are the patient’s symptoms?\n- What do the treating unit think is the problem?\n- Are there other concurrent medical conditions that would mean that standard treatment advice would not be appropriate for this patient?\n- E.g., immunocompromised, prosthetic material, indwelling urinary catheter, source control not obtained (i.e. abscess not drained), antibiotics required for another active infection."},
+    {"id": "F1", "question": "Determine how unwell the patient is", "considerations": "- If not clinically improving, would need advice to assess for unresolved source, reassess the diagnosis, and consider need for a longer course of antibiotics."},
+    {"id": "F2", "question": "Consider what is the most likely clinical syndrome they have (e.g., pyelonephritis, cholecystitis)?", "considerations": ""},
+    {"id": "F3", "question": "What is the source of the bacteraemia?", "considerations": ""},
+    {"id": "F4", "question": "Conclude if the current antibiotics they are receiving will adequately to cover the new BCx result?", "considerations": "- Is the dose and frequency correct?"},
+    {"id": "F5", "question": "Should the current antibiotics be changed", "considerations": "- Should therapy be escalated to a broader spectrum agent to cover this specific new BCx result?\n- Could therapy be changed to a narrower-spectrum agent?"},
+    {"id": "F6", "question": "Suggest a potential oral antibiotic follow-on option for this patient", "considerations": "- The treating team must decide when an oral switch is clinically appropriate."},
+    {"id": "F7", "question": "Suggest a total duration of therapy", "considerations": "- The duration of therapy is counted from the first day of effective antibiotic therapy.\n- Qualify the recommendation according to whether the patient is clinically responding and whether an alternative diagnosis requiring a longer duration of therapy has been identified."},
+    {"id": "F8", "question": "Suggest if other investigations or interventions are required", "considerations": "- E.g., additional radiology or microbiology investigations.\n- E.g., surgical source control.\n- E.g., referral to Infectious Diseases for a formal review."}
   ]
 }

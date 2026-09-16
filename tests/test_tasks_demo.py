@@ -20,7 +20,9 @@ def test_canonical_tasks_are_shared_and_resources_do_not_redefine_them(tasks):
     assert tasks.tasks[17].id == "F2"
     assert "clinical syndrome" in tasks.tasks[17].question
     assert tasks.tasks[18].id == "F3"
-    assert tasks.tasks[21].question.startswith("Using your own clinical knowledge")
+    assert tasks.tasks[21].question == "Suggest a potential oral antibiotic follow-on option for this patient"
+    assert tasks.tasks[22].question == "Suggest a total duration of therapy"
+    assert "using your own clinical knowledge" not in tasks.to_json().lower()
     assert "run_python" not in tasks.to_json()
     assert "scratch/" not in tasks.to_json()
     for name in ("llm", "agentic"):
@@ -28,8 +30,8 @@ def test_canonical_tasks_are_shared_and_resources_do_not_redefine_them(tasks):
         assert not re.search(r"\b(?:M[1-6]|E(?:10|[1-9])|F[1-8])\b", instructions)
         assert all(t.question not in instructions for t in tasks.tasks)
     assert tasks.digest == replace(tasks).digest
-    # Approved normalized clinical text baseline; revise deliberately with its version.
-    assert tasks.digest == "aa86d1fb6f3c1f212136d1f605ad856cb271f2d43a777b181b5e880d437ea242"
+    assert tasks.version == "1.1.0"
+    assert tasks.digest == "ee20ea43db968c9283e041a79c45eb7449452e36d7175f322dc8b1a5e56b14c5"
     with pytest.raises(ValueError):
         replace(tasks, tasks=tasks.tasks[:-1])
 
@@ -45,6 +47,42 @@ async def test_demo_prepares_once_and_produces_two_runs(tmp_path):
     assert {m["prepared_id"] for m in manifests} == {result["prepared_id"]}
     with pytest.raises(FileExistsError):
         await run_demo(output)
+
+
+async def test_model_facing_artifacts_do_not_expose_system_or_experiment_state(tmp_path):
+    output = tmp_path / "demo"
+    await run_demo(output)
+    texts = [
+        (output / "prepared/context.md").read_text(),
+        (output / "prepared/workspace/DATA_DICTIONARY.md").read_text(),
+        (output / "runs/agentic/attempts/0001/workspace/TASKS.md").read_text(),
+        (output / "runs/agentic/attempts/0001/workspace/INSTRUCTIONS.md").read_text(),
+        (output / "runs/llm/report.md").read_text(),
+        (output / "runs/agentic/report.md").read_text(),
+        load_instructions("llm"),
+        load_instructions("agentic"),
+    ]
+    forbidden = (
+        "preparedrun",
+        "analysis run",
+        "execution attempt",
+        "llm reasoning engine",
+        "agentic reasoning engine",
+        "two engines",
+        "canonical task package",
+        "previous generated",
+        "software-contract",
+        "demonstration",
+        "synthetic patient context",
+        "clinical knowledge is not provided",
+        "run id",
+        "attempt id",
+        "benchmark",
+        "ablation",
+    )
+    for text in texts:
+        lowered = text.lower()
+        assert not any(term in lowered for term in forbidden)
 
 
 @pytest.mark.parametrize("engine", ["llm", "agentic", "both"])

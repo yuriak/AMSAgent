@@ -145,7 +145,7 @@ async def test_completed_run_cannot_be_reexecuted_or_overwritten(prepared, tasks
 async def test_invalid_report_keeps_candidate_but_no_final(prepared, tasks, tmp_path):
     class EmptyBackend(DeterministicTaskBackend):
         async def complete(self, request):
-            return TaskResponse("" if request.task.id == "E3" else "Synthetic answer")
+            return TaskResponse("" if request.task.id == "E3" else "Answer available.")
 
     engine = LLMReasoningEngine(EmptyBackend())
     executor = RunExecutor(tmp_path / "runs")
@@ -163,9 +163,7 @@ async def test_invalid_report_keeps_candidate_but_no_final(prepared, tasks, tmp_
 
 
 @pytest.mark.parametrize("target", ["data/case.json", "TASKS.md", "unexpected.txt"])
-async def test_agent_input_mutation_or_wrong_output_location_fails(
-    prepared, tasks, tmp_path, target
-):
+async def test_agent_input_mutation_or_wrong_output_location_fails(prepared, tasks, tmp_path, target):
     class MutatingRunner(DeterministicAgentRunner):
         async def run(self, request):
             response = await super().run(request)
@@ -286,13 +284,13 @@ async def test_fake_outputs_depend_on_patient_inputs(tmp_path, tasks):
     payload = json.loads(files("amsagent").joinpath("resources/examples/case.json").read_text())
     reports = {"llm": [], "agentic": []}
     for index in range(2):
-        payload["cases"][0]["records"][0]["text"] = f"Synthetic identity variant {index}"
+        payload["cases"][0]["records"][0]["text"] = f"Patient identity variant {index}"
         source = tmp_path / f"source-{index}.json"
         source.write_text(json.dumps(payload))
         prepared = prepare_synthetic(
             source,
-            case_id="synthetic-case-001",
-            specimen_id="synthetic-blood-001",
+            case_id="case-001",
+            specimen_id="blood-001",
             review_time=datetime.fromisoformat("2026-01-01T10:00:00+00:00"),
             output=tmp_path / f"prepared-{index}",
         )

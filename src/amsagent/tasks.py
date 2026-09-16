@@ -53,7 +53,7 @@ class TaskPackage:
 
     def to_markdown(self) -> str:
         return (
-            "# Blood Culture AMS Task Package\n\n"
+            "# Blood Culture Clinical Review\n\n"
             + "\n\n".join(
                 f"## {task.id}. {task.question}\n\n{task.considerations}".rstrip()
                 for task in self.tasks

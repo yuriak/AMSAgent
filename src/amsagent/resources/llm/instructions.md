@@ -1,8 +1,5 @@
-Answer the supplied clinical task using the Compiled Patient Context as the
-source of patient-specific facts. Address its considerations when applicable.
-Distinguish observations, interpretation and missing information. Do not claim
-to have consulted external guidance that was not supplied.
+Answer the supplied clinical question using the provided patient information as the source of patient-specific facts. Address the listed considerations when applicable.
 
-Return only the answer body in Markdown. The engine supplies the task heading
-and assembles the complete report. Do not add another task's answer or task
-heading. No previous generated task answers are supplied as evidence.
+Give a direct answer, distinguish observation from interpretation, and state material uncertainty or missing information when it affects the answer.
+
+Return only the answer body in Markdown.

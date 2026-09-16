@@ -17,8 +17,8 @@ def source_fixture(tmp_path):
 
 def prepare(source, output, **overrides):
     args = {
-        "case_id": "synthetic-case-001",
-        "specimen_id": "synthetic-blood-001",
+        "case_id": "case-001",
+        "specimen_id": "blood-001",
         "review_time": datetime.fromisoformat("2026-01-01T10:00:00+00:00"),
     }
     args.update(overrides)
@@ -28,8 +28,9 @@ def prepare(source, output, **overrides):
 def test_both_views_share_one_filtered_snapshot(prepared):
     context = prepared.context.read(prepared.root)
     case = json.loads((prepared.root / "workspace/data/case.json").read_text())
-    assert "FUTURE_ONLY_SENTINEL" not in context
-    assert "FUTURE_ONLY_SENTINEL" not in json.dumps(case)
+    later_fact = "Later microbiology update: organism identified as Escherichia coli."
+    assert later_fact not in context
+    assert later_fact not in json.dumps(case)
     assert len(case["records"]) == 3
     for record in case["records"]:
         assert record["text"] in context and record["id"] in context
@@ -45,7 +46,7 @@ def test_review_time_is_supplied_and_source_specific(tmp_path):
     later = prepare(
         source, tmp_path / "later", review_time=datetime.fromisoformat("2026-01-02T09:00:00+00:00")
     )
-    assert "FUTURE_ONLY_SENTINEL" in later.context.read(later.root)
+    assert "Later microbiology update: organism identified as Escherichia coli." in later.context.read(later.root)
     assert early.id != later.id
     with pytest.raises(ValueError, match="not available"):
         prepare(
@@ -60,7 +61,7 @@ def test_review_time_is_supplied_and_source_specific(tmp_path):
     [
         {"case_id": "absent"},
         {"specimen_id": "absent"},
-        {"review_time": datetime(2026, 1, 1)},  # noqa: DTZ001 -- deliberately invalid input
+        {"review_time": datetime(2026, 1, 1)},
     ],
 )
 def test_rejects_invalid_request_without_selecting_a_fallback(tmp_path, overrides):

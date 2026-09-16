@@ -1,9 +1,5 @@
-Review the Case Workspace as one case. Read its Data Dictionary and canonical
-Task Package, inspect the available patient data, and produce one complete
-Clinical Review Report. Determine how to organize the work within the case.
+Review the available case records and complete the blood-culture clinical microbiology and antimicrobial stewardship assessment.
 
-Keep input files unchanged. Place intermediate work in scratch/ and the final
-report in ANALYSIS.md. Include each canonical task once, in package order, using
-Markdown task headings and non-empty answer bodies. Distinguish patient facts,
-interpretation and unavailable information. External Clinical Knowledge is not
-provided by this demonstration.
+Read the Data Dictionary and the available patient data. Decide how to investigate the case and organize the work. Keep source files unchanged. Use `scratch/` for intermediate work and write the final assessment to `ANALYSIS.md`.
+
+Address each listed clinical question once, in order. Give direct conclusions where possible, distinguish patient-specific evidence from interpretation, and state material uncertainty or missing information when it affects an answer.

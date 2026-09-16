@@ -55,21 +55,17 @@ def prepare_synthetic(
         key=lambda r: (_time(r["available_at"]), r["id"]),
     )
     snapshot = {
-        "synthetic": True,
         "case_id": case_id,
         "trigger": specimen,
         "review_time": review_time.isoformat(),
         "records": visible,
     }
-    # Both representations are rendered from this one snapshot, never separate queries.
     context = [
-        "# Synthetic Patient Context",
+        "# Patient Context",
         "",
         f"Case: {case_id}",
         f"Trigger specimen: {specimen_id}",
         f"Review time: {review_time.isoformat()}",
-        "",
-        "This fixture is invented for software testing. Missing domains are unavailable.",
     ]
     for domain in sorted({r["domain"] for r in visible}):
         context.extend(["", f"## {domain}"])
@@ -84,15 +80,16 @@ def prepare_synthetic(
     (output / "context.md").write_text("\n".join(context) + "\n", encoding="utf-8")
     (workspace / "data/case.json").write_text(canonical_json(snapshot) + "\n", encoding="utf-8")
     (workspace / "DATA_DICTIONARY.md").write_text(
-        "# Synthetic source dictionary\n\n"
-        "data/case.json contains one invented case at its review_time.\n"
-        "case_id locates the case; trigger.id locates its positive blood specimen.\n"
-        "records contains id (unique within the case), domain, text, and available_at.\n"
-        "available_at is the timestamp when that entire record became available.\n"
-        "Only records with available_at <= review_time are included.\n"
-        "These simple time semantics apply only to this synthetic adapter.\n"
-        "Missing domains and absent facts are unavailable, not normal/negative findings.\n"
-        "This fixture is not a complete EHR and supplies no Clinical Knowledge.\n",
+        "# Data Dictionary\n\n"
+        "`data/case.json` contains the patient records available at the review time.\n\n"
+        "- `case_id`: case identifier.\n"
+        "- `trigger`: the positive blood-culture specimen that prompted review.\n"
+        "- `review_time`: time of the clinical review snapshot.\n"
+        "- `records`: patient records available by the review time.\n"
+        "- `records[].id`: record identifier within the case.\n"
+        "- `records[].domain`: clinical information domain.\n"
+        "- `records[].text`: recorded patient information.\n"
+        "- `records[].available_at`: time the record became available.\n",
         encoding="utf-8",
     )
     return seal_prepared_run(

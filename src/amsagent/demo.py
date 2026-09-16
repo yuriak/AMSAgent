@@ -20,8 +20,8 @@ async def run_demo(output: Path, engine: str = "both") -> dict:
     with as_file(resource) as source:
         prepared = prepare_synthetic(
             source,
-            case_id="synthetic-case-001",
-            specimen_id="synthetic-blood-001",
+            case_id="case-001",
+            specimen_id="blood-001",
             review_time=datetime.fromisoformat("2026-01-01T10:00:00+00:00"),
             output=output / "prepared",
         )

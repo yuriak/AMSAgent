@@ -27,8 +27,8 @@ def prepared(tmp_path):
     with as_file(files("amsagent").joinpath("resources/examples/case.json")) as source:
         return prepare_synthetic(
             source,
-            case_id="synthetic-case-001",
-            specimen_id="synthetic-blood-001",
+            case_id="case-001",
+            specimen_id="blood-001",
             review_time=datetime.fromisoformat("2026-01-01T10:00:00+00:00"),
             output=tmp_path / "prepared",
         )
