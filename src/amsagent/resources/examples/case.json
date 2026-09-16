@@ -1,0 +1,42 @@
+{
+  "synthetic": true,
+  "cases": [
+    {
+      "case_id": "synthetic-case-001",
+      "specimens": [
+        {
+          "id": "synthetic-blood-001",
+          "type": "blood",
+          "positive": true,
+          "available_at": "2026-01-01T09:00:00+00:00"
+        }
+      ],
+      "records": [
+        {
+          "id": "identity-1",
+          "domain": "Identity",
+          "text": "Invented patient Example Person; date of birth unavailable; synthetic record SYN-001.",
+          "available_at": "2026-01-01T08:00:00+00:00"
+        },
+        {
+          "id": "culture-1",
+          "domain": "Microbiology",
+          "text": "The specified synthetic blood specimen has flagged positive; organism identification is unavailable.",
+          "available_at": "2026-01-01T09:00:00+00:00"
+        },
+        {
+          "id": "admission-1",
+          "domain": "Admission",
+          "text": "The invented patient is admitted to Example Ward. Current antimicrobial therapy is unavailable.",
+          "available_at": "2026-01-01T08:30:00+00:00"
+        },
+        {
+          "id": "future-1",
+          "domain": "Microbiology",
+          "text": "FUTURE_ONLY_SENTINEL: later laboratory update, unavailable at the demonstration review time.",
+          "available_at": "2026-01-02T09:00:00+00:00"
+        }
+      ]
+    }
+  ]
+}
