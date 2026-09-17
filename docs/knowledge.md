@@ -1,0 +1,190 @@
+# Clinical Knowledge
+
+Clinical Knowledge is external reference material, separate from patient facts.
+A manually built snapshot can be reused by both reasoning engines and many cases.
+It is selected as reasoning configuration, never added to a PreparedRun or Case
+Package. The implementation accepts any curated local UTF-8 Markdown directory.
+No knowledge corpus is bundled with the package.
+
+## Install and build
+
+```bash
+uv sync --locked --extra knowledge
+uv run --no-sync amsagent knowledge build \
+  --source ./references --output ./knowledge-build --cache-dir ./model-cache
+uv run --no-sync amsagent knowledge search \
+  --index ./knowledge-build --cache-dir ./model-cache --local-files-only \
+  --query "organism and antimicrobial clinical question" --top-k 3
+```
+
+`python -m amsagent knowledge ...` is also supported. Commands work in an installed
+wheel outside a source checkout. Build requires a new output directory; select a
+new directory to rebuild. There is no implicit build, refresh, live-source check,
+web ingestion or background indexing. Search does not run a clinical analysis.
+Its JSON output intentionally includes full provenance and diagnostic scores.
+
+The default optional embedding backend is CPU FastEmbed with
+`BAAI/bge-small-en-v1.5`. It uses ONNX Runtime, without torch or a local LLM server.
+The first initialization downloads model assets; later use can be offline with
+`--local-files-only` and the populated cache. Source documents are not sent to an
+embedding API. Keep source documents/builds under their applicable access rules.
+
+A build is self-contained with respect to clinical sources and index data. Query
+embedding still requires the matching model/backend installation and model cache;
+weights are not duplicated into every knowledge build. Model weight/tokenizer
+hashes and FastEmbed version are recorded and checked against the query backend.
+
+## Snapshot layout
+
+```text
+knowledge-build/
+  manifest.json
+  documents/          # exact frozen valid Markdown source bytes
+  passages.jsonl      # source-faithful text and search representation
+  index/
+    lexical.json      # local BM25 corpus statistics
+    dense.npy         # normalized float32 passage vectors; no pickle
+```
+
+The completion manifest records schema version, timestamp, source digests and
+optional front matter, passage count, segmentation configuration, embedding
+identity/assets, lexical and RRF settings, and artifact checksums. Its content
+identity excludes the timestamp so equivalent deterministic rebuilds have the
+same identity. Loading verifies completed artifact integrity, not freshness of the
+original source directory. Treat completed snapshots as read-only.
+
+Empty bodies, headings-only shells, invalid UTF-8/front matter and explicit
+placeholders such as `__CONTENT_PLACEHOLDER__` are skipped with warnings. Zero valid
+documents fails the build. This is simple document validation, not a clinical
+quality assessment. Source directories must be curated; arbitrary document prose
+is never automatically rewritten as clinical guidance.
+
+## Segmentation and passage IDs
+
+Markdown headings (including setext headings) determine section paths. Headings
+inside fenced code are not sections. Heading-only parents supply hierarchy to
+children. Section text remains source-faithful; `search_text` adds document title
+and heading context. Whole sections fitting the budget stay intact; oversized
+sections split at block boundaries where possible, then deterministic text
+boundaries. The default 384-token budget includes the search prefix and uses the
+embedding tokenizer without truncation. Embedding rejects inputs exceeding its
+supported budget rather than silently truncating them.
+
+Passages record document title/version/date/URL when supplied, document path,
+heading path and exact text. `DOC-...` and `CK-...` identifiers are stable opaque
+reference labels derived from document path, section context and normalized text.
+They are citation identifiers, not execution IDs. Unchanged sections retain their
+identifiers when unrelated sections change. Renaming a source path changes its
+document identity. Source text is never replaced by generated summaries.
+
+Section-local passages may require consultation of other sections for shared
+notes or definitions. The initial segmenter does not perform cross-section
+clinical interpretation or reconstruct cross-references.
+
+## Shared retrieval
+
+`HybridRetriever.search(query, top_k=3)` returns structured `SearchHit` records.
+Both engines use the same instance/interface and passage corpus. Baseline:
+
+- Unicode word tokenization and BM25 (`k1=1.5`, `b=0.75`);
+- normalized dense vectors and cosine similarity;
+- up to 20 candidates per component and reciprocal-rank fusion (`k=60`);
+- positive lexical scores and dense scores above the configurable default 0;
+- **at most three returned passages per query**, even when a caller requests more;
+- deterministic ties resolved by passage ID.
+
+A positive dense score is only a candidate threshold, not a calibrated measure of
+clinical relevance. No reranker or vector database is used.
+
+`retrieve_many` retains at most three queries by default, searches each, merges
+with rank fusion, deduplicates by passage ID and caps the final set at eight.
+Matched queries and component results remain available for audit. A failed query
+preserves prior query records but propagates a distinct retrieval failure; the LLM
+uses its approved no-passage fallback.
+
+`EmbeddingBackend` supplies `identity`, `count_tokens`, `embed_documents` and
+`embed_query`. An alternative backend can be injected without changing engine
+contracts, but must match the selected build. Retrieval configuration and build
+identity are bound into the engine/Analysis Run identity.
+
+## LLM integration
+
+```python
+from pathlib import Path
+from amsagent.knowledge import KnowledgeSnapshot, HybridRetriever
+from amsagent.knowledge.embeddings import FastEmbedBackend
+from amsagent.engines.llm import LLMReasoningEngine
+from amsagent.engines.knowledge_policy import KnowledgePolicy
+
+snapshot = KnowledgeSnapshot.load(Path("knowledge-build"))
+embedding = FastEmbedBackend(cache_dir="model-cache", local_files_only=True)
+retriever = HybridRetriever(snapshot, embedding)
+engine = LLMReasoningEngine(
+    task_backend, knowledge=retriever, knowledge_policy=KnowledgePolicy(),
+)
+```
+
+`task_backend` is the caller's `TaskBackend` implementation. It handles two request
+types through `complete(request)`, returning `TaskResponse`:
+
+1. `PreliminaryRequest`: current task, considerations, full context and preliminary
+   instructions; return JSON with exactly `preliminary_assessment`,
+   `need_retrieval`, `queries`.
+2. `TaskRequest`: a new final call with task/context/instructions and optional
+   `preliminary_assessment`, `retrieved_knowledge`. Serialize optional fields only
+   when present; do not reuse a preliminary chat/session or add other task answers.
+
+With a selected collection, M1/M2/M4/E1/E2 default to `never`; other tasks are
+`adaptive`. Policy is separate from clinical task wording and supports overrides.
+Without a selected collection and without an explicit policy, the patient-only
+configuration uses `never` for all tasks, preserving one final call per task.
+Explicit adaptive policy is honored even without a collection, with no passages.
+
+Preliminary output is strict JSON. False ignores queries; true with no usable
+queries continues without search. Valid queries retain the first configured
+maximum before search deduplication. Malformed output/backend failure permits two
+additional attempts by default, then falls back without fabricated assessment.
+Zero hits and search failures also continue to final synthesis. Final retries
+reuse the same frozen request and do not rerun assessment/search. Final failure
+follows the existing task failure behavior.
+
+Usage/call counts include both stages and retries. Each task's private trace is in
+`attempt_dir/task_traces/<task>.json`, outside model inputs. It distinguishes
+not-requested, no-query, no-collection, zero-hit, retrieval-failure and preliminary
+failure states, and records matched passages, queries, ranks and scores. Failed
+backend messages are not copied into prompts or telemetry.
+
+## Agent integration
+
+```python
+from amsagent.engines.agentic import AgenticReasoningEngine
+engine = AgenticReasoningEngine(agent_runner, knowledge=retriever)
+```
+
+The runner receives the complete frozen document collection as `knowledge/`,
+read-only filesystem permissions, and `request.search_clinical_knowledge(query,
+top_k)`. Register that callable as the named tool in the runner's tool interface.
+The callback returns clinically formatted text; its underlying structured trace
+is written to `attempt_dir/knowledge_search.jsonl` outside the Agent workspace.
+The Agent may read files without ever searching; there is no task-level routing
+policy on the Agent path. Normal runner/tool activity records direct reads.
+
+Only frozen documents are copied, not manifests, embeddings or index files.
+Working copies preserve the built bytes, with per-attempt integrity checks.
+As with existing Case Workspace handling, permissions and tamper detection are
+for trusted runners, not an OS sandbox against arbitrary hostile code. A sandboxed
+runner may map the same frozen documents using its own read-only mount mechanism.
+
+## Model-facing knowledge and reports
+
+A separate resource-backed formatter supplies only query, citation/document ID,
+clinical title/version/date/URL, section and passage text. Scores, model/build
+identities and diagnostic failure language remain outside model-visible content.
+Reference documents must themselves be curated for clinical use; optional front
+matter is preserved in the frozen originals.
+
+Instructions distinguish patient facts, revisable working assessment and external
+references. Knowledge-supported claims should cite supplied passage IDs or source
+document/section identifiers. Citation is encouraged, not required by the unchanged
+report structural validator. Task Package 1.2.0 makes only the four approved
+consideration movements; all 24 IDs and main questions remain unchanged.

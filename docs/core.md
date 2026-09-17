@@ -1,4 +1,4 @@
-# Core contracts — Milestone 1
+# Core contracts
 
 ## Scope
 
@@ -15,6 +15,7 @@ The current core establishes preparation, both reasoning paths, complete report 
 | `engines.llm` | Case-level orchestration with task-level execution |
 | `engines.agentic` | Per-attempt workspace materialization and case-level runner invocation |
 | `execution` | Analysis Run identity, Execution Attempt lifecycle and result artifacts |
+| `knowledge` | Manual frozen knowledge snapshots and shared BM25/dense/RRF retrieval |
 | `testing.backends` | Deterministic local test backends |
 | `demo` / `__main__` | Thin executable example |
 
@@ -22,7 +23,7 @@ Core preparation/task/report modules do not import a specific Site Adapter or re
 
 ## Clinical task resource
 
-`resources/tasks/blood_culture.json` is the single normalized clinical task resource. Version `1.1.0` contains M1–M6, E1–E10 and F1–F8. The clinical questions state what must be assessed; they do not specify whether a model should rely on parameter knowledge, retrieval, another reasoning stage, or another task answer.
+`resources/tasks/blood_culture.json` is the single normalized clinical task resource. Version `1.2.0` contains M1–M6, E1–E10 and F1–F8. The clinical questions state what must be assessed; they do not specify whether a model should rely on parameter knowledge, retrieval, another reasoning stage, or another task answer.
 
 LLM and Agent instructions are separate resources. The Agent's `TASKS.md` is generated from the same task resource used by the LLM path. A task-resource digest is bound to each Analysis Run so deliberate clinical wording changes are traceable.
 
@@ -66,4 +67,4 @@ The current executor is in-process and is not a persistent scheduler.
 
 ## Deferred work
 
-Reference MIMIC and ALF Site Adapters are the next implementation priority. Clinical Knowledge/RAG, application services, clinician UI integration, persistent state and cluster orchestration remain later work.
+Reference MIMIC/ALF adapters, Case Packages and shared Clinical Knowledge retrieval are implemented. See [knowledge integration](knowledge.md) for staged task calls, Agent read-only documents, search tools and separate provenance. Application services, clinician UI integration, persistent state and cluster orchestration remain later work.

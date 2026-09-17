@@ -1,0 +1,17 @@
+# Retrieved Clinical Knowledge
+
+These references describe general clinical knowledge, not facts about this patient.
+{% for hit in hits %}
+## [{{ hit.passage.passage_id }}] {{ hit.passage.document_title }}
+
+Document: {{ hit.passage.document_id }}
+Section: {{ hit.passage.section_path | join(' > ') }}
+{% if hit.passage.document_version %}Version: {{ hit.passage.document_version }}
+{% endif %}{% if hit.passage.document_date %}Date: {{ hit.passage.document_date }}
+{% endif %}{% if hit.passage.source_url %}Source: {{ hit.passage.source_url }}
+{% endif %}Queries: {{ (hit.matched_queries or [hit.query]) | join('; ') }}
+
+<clinical-reference>
+{{ hit.passage.text }}
+</clinical-reference>
+{% endfor %}

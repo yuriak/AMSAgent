@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .demo import run_demo
+from .knowledge.cli import add_commands
+from .knowledge.cli import run as run_knowledge
 
 
 def main() -> int:
@@ -31,8 +33,11 @@ def main() -> int:
         else:
             export.add_argument("--workbook", type=Path, required=True)
             export.add_argument("--cohort-accession", required=True)
+    add_commands(sub)
     args = parser.parse_args()
     try:
+        if args.command == "knowledge":
+            return run_knowledge(args)
         if args.command == "prepare-package":
             from .case_package import prepare_from_case_package
 

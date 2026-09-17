@@ -19,6 +19,9 @@ dependencies = [
     "tabulate>=0.9,<1",
 ]
 
+[project.scripts]
+amsagent = "amsagent.__main__:main"
+
 [project.optional-dependencies]
 bigquery = [
     "google-auth>=2.29,<3",
@@ -31,6 +34,7 @@ bigquery-storage = [
     "google-cloud-bigquery-storage>=2.25,<3",
 ]
 excel = ["openpyxl>=3.1.5,<4"]
+knowledge = ["fastembed>=0.7,<1"]
 
 [dependency-groups]
 dev = [
@@ -46,7 +50,7 @@ namespaces = false
 
 [tool.setuptools.package-data]
 amsagent = ["resources/tasks/*.json", "resources/llm/*.md", "resources/agentic/*.md",
-            "resources/examples/*.json", "adapters/mimic/templates/*.j2",
+            "resources/examples/*.json", "resources/knowledge/*.j2", "adapters/mimic/templates/*.j2",
             "adapters/alf/templates/*.j2", "adapters/mimic/resources/*", "adapters/alf/resources/*"]
 
 [tool.pytest.ini_options]

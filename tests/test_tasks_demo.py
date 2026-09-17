@@ -33,8 +33,8 @@ def test_canonical_tasks_are_shared_and_resources_do_not_redefine_them(tasks):
         assert not re.search(r"\b(?:M[1-6]|E(?:10|[1-9])|F[1-8])\b", instructions)
         assert all(t.question not in instructions for t in tasks.tasks)
     assert tasks.digest == replace(tasks).digest
-    assert tasks.version == "1.1.0"
-    assert tasks.digest == "ee20ea43db968c9283e041a79c45eb7449452e36d7175f322dc8b1a5e56b14c5"
+    assert tasks.version == "1.2.0"
+    assert tasks.digest == "67daeb1d1ad27e90a42a24b2494ba99af2051fddf30e5b2edaf1a675ad4bcfaa"
     with pytest.raises(ValueError):
         replace(tasks, tasks=tasks.tasks[:-1])
 
@@ -145,3 +145,27 @@ def test_core_does_not_import_adapters_engines_or_parent_modules():
         assert "sys.path" not in file.read_text()
         assert "/home/" not in file.read_text()
         assert "../data" not in file.read_text()
+
+
+def test_only_four_approved_considerations_moved(tasks):
+    """Undo exactly the approved movements and recover the accepted prior digest."""
+    restored = {task.id: task for task in tasks.tasks}
+    for old, new, needle in [
+        ("M6", "F3", "A positive culture"),
+        ("M6", "F3", "Other positive microbiology"),
+        ("E3", "F4", "**CRITICAL QUESTION:**"),
+        ("E5", "F8", "Could a historical"),
+    ]:
+        lines = restored[new].considerations.splitlines()
+        moved = [line for line in lines if needle in line]
+        assert len(moved) == 1
+        assert needle not in restored[old].considerations
+        restored[new] = replace(
+            restored[new], considerations="\n".join(line for line in lines if line not in moved)
+        )
+        restored[old] = replace(
+            restored[old],
+            considerations="\n".join(filter(None, [restored[old].considerations, moved[0]])),
+        )
+    baseline = replace(tasks, version="1.1.0", tasks=tuple(restored[t.id] for t in tasks.tasks))
+    assert baseline.digest == "ee20ea43db968c9283e041a79c45eb7449452e36d7175f322dc8b1a5e56b14c5"

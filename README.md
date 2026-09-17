@@ -52,4 +52,4 @@ The project uses a normal `src/amsagent` package layout. Task, instruction and e
 
 See [core contracts and Python usage](docs/core.md) and the [bundled example](examples/synthetic/README.md).
 
-See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. Clinical Knowledge/RAG and the full Application Shell remain later milestones.
+See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. See [Clinical Knowledge build, retrieval and engine integration](docs/knowledge.md). The Application Shell remains a later milestone.
