@@ -1,8 +1,9 @@
 # Development environment
 
 AMSAgent uses uv and an independent CPython 3.12 environment. The installable
-core includes deterministic LLM and Agentic test paths. Real model backends
-will be added in a later milestone.
+core includes deterministic test paths, a real LiteLLM task backend and a
+mini-SWE-agent runtime. See [runtime setup](runtime.md) for model configuration
+and the separate Bubblewrap system requirement.
 
 ## Setup
 
@@ -32,23 +33,25 @@ with `uv lock --upgrade-package PACKAGE` and verify the resulting lockfile.
 
 | Selection | Purpose |
 |---|---|
-| Core | pandas/NumPy, Jinja2, YAML, Pydantic, LiteLLM API SDK |
+| Core | pandas/NumPy, Jinja2, YAML, Pydantic, LiteLLM API SDK, mini-SWE-agent 2.4.6 |
 | `--extra bigquery` | BigQuery client, Google authentication, Arrow and BigQuery DataFrame types |
 | `--extra bigquery-storage` | BigQuery group plus optional Storage API client for larger downloads |
 | `--extra excel` | openpyxl for Excel source files |
+| `--extra knowledge` | CPU FastEmbed/ONNX Clinical Knowledge embeddings |
 | Default `dev` group | pytest, pytest-asyncio, Ruff |
 
 To create a minimal API environment, use `uv sync --locked --managed-python
 --no-dev`. This is a development environment, not a compatibility environment for
 historical prototypes.
 
-Future real LLM calls will use APIs. Torch, vLLM, CUDA packages and local model weights are not
-part of this environment. A remote vLLM service can still be accessed through an
-API. The future local-inference backend should explicitly raise
-`NotImplementedError` until implemented. This milestone provides only explicitly
-named deterministic test backends and does not select a real backend implicitly.
-Agent framework, web application and notebook dependencies will be selected when
-their implementation requirements are known.
+Real reasoning model calls use APIs. Torch, vLLM, CUDA packages and reasoning model
+weights are not installed. A separately served vLLM model is accessed through its
+API. Clinical Knowledge uses its own optional CPU embedding model/cache. No local
+reasoning inference backend is implemented. The bundled demo uses explicit
+synthetic test backends and never selects or calls a real endpoint implicitly.
+mini-SWE-agent is installed as a normal dependency, without its optional full,
+remote-compute or development extras. Public tests mock model APIs; Linux Agent
+sandbox integration checks require a working Bubblewrap executable.
 
 ## Google authentication and BigQuery
 

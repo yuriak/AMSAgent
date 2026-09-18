@@ -53,3 +53,5 @@ The project uses a normal `src/amsagent` package layout. Task, instruction and e
 See [core contracts and Python usage](docs/core.md) and the [bundled example](examples/synthetic/README.md).
 
 See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. See [Clinical Knowledge build, retrieval and engine integration](docs/knowledge.md). The Application Shell remains a later milestone.
+
+See [real model runtime](docs/runtime.md) for LiteLLM, mini-SWE-agent, Bubblewrap and knowledge-enabled execution.

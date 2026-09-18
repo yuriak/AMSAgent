@@ -27,6 +27,7 @@ class AgentRequest:
     input_files: tuple[str, ...]
     tasks: TaskPackage
     search_clinical_knowledge: Callable[[str, int], str] | None = None
+    runtime_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,7 @@ class AgenticReasoningEngine:
                     tuple(name for name, _ in source_hashes) + knowledge_files,
                     tasks,
                     search,
+                    attempt_dir / "runtime",
                 )
             )
         finally:

@@ -13,6 +13,18 @@ class BackendUnavailable(RuntimeError):
     """Explicitly retryable backend/infrastructure failure."""
 
 
+class BackendOutputError(BackendUnavailable):
+    """Retryable incomplete model output with safe, private response telemetry."""
+
+    def __init__(self, code, telemetry):
+        super().__init__(code)
+        self.telemetry = telemetry
+
+
+class BackendRequestError(RuntimeError):
+    """Non-retryable request/configuration failure with a safe error code."""
+
+
 @dataclass(frozen=True)
 class EngineIdentity:
     name: str

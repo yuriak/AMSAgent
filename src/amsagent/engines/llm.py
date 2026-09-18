@@ -14,7 +14,15 @@ from ..knowledge.retrieval import retrieve_many
 from ..preparation import PreparedRun, canonical_json, digest_bytes
 from ..reports import ClinicalReviewReport
 from ..tasks import Task, TaskPackage, load_instructions
-from .base import BackendUnavailable, EngineIdentity, EngineOutput, Usage
+from .answer_formatting import nest_answer_headings
+from .base import (
+    BackendOutputError,
+    BackendRequestError,
+    BackendUnavailable,
+    EngineIdentity,
+    EngineOutput,
+    Usage,
+)
 from .knowledge_policy import KnowledgePolicy
 
 
@@ -45,6 +53,7 @@ class PreliminaryAssessment(BaseModel):
 class TaskResponse:
     markdown: str
     usage: Usage = field(default_factory=Usage)
+    telemetry: dict = field(default_factory=dict)
 
 
 class TaskBackend(Protocol):
@@ -89,7 +98,7 @@ class LLMReasoningEngine:
             "llm",
             self.backend.identity,
             (
-                ("engine_version", "2"),
+                ("engine_version", "4"),
                 ("concurrency", str(self.concurrency)),
                 ("task_attempts", str(self.task_attempts)),
                 ("instructions_sha256", digest_bytes(self.instructions.encode())),
@@ -134,6 +143,17 @@ class LLMReasoningEngine:
                             try:
                                 response = await self.backend.complete(request)
                                 usages.append(response.usage)
+                                trace.setdefault("model_calls", []).append(response.telemetry)
+                            except BackendOutputError as exc:
+                                trace.setdefault("model_calls", []).append(exc.telemetry)
+                                usages.append(Usage(**exc.telemetry["usage"]))
+                                trace["preliminary_attempts"].append(
+                                    {"status": "incomplete_output", "error_code": str(exc)}
+                                )
+                                continue
+                            except BackendRequestError:
+                                trace["preliminary_attempts"].append({"status": "request_failure"})
+                                raise
                             except Exception as exc:  # noqa: BLE001 -- preliminary backend failure falls back
                                 trace["preliminary_attempts"].append(
                                     {"status": "backend_failure", "error_type": type(exc).__name__}
@@ -199,10 +219,19 @@ class LLMReasoningEngine:
                         try:
                             response = await self.backend.complete(request)
                             usages.append(response.usage)
+                            trace.setdefault("model_calls", []).append(response.telemetry)
+                            trace["final_answer"] = response.markdown
+                            trace["answer_heading_adjusted"] = (
+                                nest_answer_headings(response.markdown) != response.markdown
+                            )
                             retries = max(0, len(trace["preliminary_attempts"]) - 1) + attempt - 1
                             return response, calls, retries, usages
-                        except BackendUnavailable:
-                            usages.append(Usage())
+                        except BackendUnavailable as exc:
+                            if isinstance(exc, BackendOutputError):
+                                trace.setdefault("model_calls", []).append(exc.telemetry)
+                                usages.append(Usage(**exc.telemetry["usage"]))
+                            else:
+                                usages.append(Usage())
                             if attempt == self.task_attempts:
                                 raise
                     raise AssertionError("Unreachable")
@@ -222,7 +251,7 @@ class LLMReasoningEngine:
         if self.knowledge is not None:
             self.knowledge.snapshot.verify()
         sections = [
-            f"## {task.id}. {task.question}\n\n{result[0].markdown}"
+            f"## {task.id}. {task.question}\n\n{nest_answer_headings(result[0].markdown)}"
             for task, result in zip(tasks.tasks, results, strict=True)
         ]
         report = ClinicalReviewReport("# Clinical Review Report\n\n" + "\n\n".join(sections) + "\n")

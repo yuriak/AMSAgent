@@ -1,4 +1,6 @@
+import os
 import socket
+import tempfile
 from datetime import datetime
 from importlib.resources import as_file, files
 
@@ -32,3 +34,22 @@ def prepared(tmp_path):
             review_time=datetime.fromisoformat("2026-01-01T10:00:00+00:00"),
             output=tmp_path / "prepared",
         )
+
+
+def pytest_configure(config):
+    # Isolate upstream startup configuration before test modules import the Agent.
+    config._mini_config = tempfile.TemporaryDirectory(prefix="amsagent-mini-test-")
+    config._mini_previous = {
+        key: os.environ.get(key) for key in ("MSWEA_GLOBAL_CONFIG_DIR", "MSWEA_SILENT_STARTUP")
+    }
+    os.environ["MSWEA_GLOBAL_CONFIG_DIR"] = config._mini_config.name
+    os.environ["MSWEA_SILENT_STARTUP"] = "1"
+
+
+def pytest_unconfigure(config):
+    for key, value in config._mini_previous.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+    config._mini_config.cleanup()

@@ -68,3 +68,7 @@ The current executor is in-process and is not a persistent scheduler.
 ## Deferred work
 
 Reference MIMIC/ALF adapters, Case Packages and shared Clinical Knowledge retrieval are implemented. See [knowledge integration](knowledge.md) for staged task calls, Agent read-only documents, search tools and separate provenance. Application services, clinician UI integration, persistent state and cluster orchestration remain later work.
+
+## Real model runtime
+
+See [runtime configuration and execution](runtime.md) for the real LiteLLM task backend and mini-SWE-agent runner. Agent runtime traces are stored outside the Case Workspace.

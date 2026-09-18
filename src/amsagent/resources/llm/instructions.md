@@ -7,3 +7,5 @@ Supplied clinical references are external knowledge, not patient-specific eviden
 Give a direct answer, distinguish observation from interpretation, and state material uncertainty or missing information when it affects the answer.
 
 Return only the answer body in Markdown.
+
+Use paragraphs, lists and tables as appropriate. Use bold labels for subdivisions rather than Markdown heading lines.

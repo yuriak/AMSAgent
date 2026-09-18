@@ -8,7 +8,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from .engines.base import BackendUnavailable, EngineIdentity, EngineOutput, ReasoningEngine
+from .engines.base import (
+    BackendOutputError,
+    BackendRequestError,
+    BackendUnavailable,
+    EngineIdentity,
+    EngineOutput,
+    ReasoningEngine,
+)
 from .preparation import InputIntegrityError, PreparedRun, canonical_json, digest_bytes
 from .reports import ReportValidation, validate_report
 from .tasks import TaskPackage
@@ -145,6 +152,17 @@ class RunExecutor:
                         f.write(output.report.markdown)
             except asyncio.CancelledError:
                 failure_code, retryable, cancelled = "cancelled", True, True
+            except BackendRequestError as exc:
+                code = str(exc)
+                failure_code = "backend_request:" + (
+                    code if re.fullmatch(r"[a-z_]{1,64}", code) else "invalid_request"
+                )
+            except BackendOutputError as exc:
+                code = str(exc)
+                failure_code = "backend_output:" + (
+                    code if re.fullmatch(r"[a-z_]{1,64}", code) else "incomplete"
+                )
+                retryable = True
             except BackendUnavailable:
                 failure_code, retryable = "backend_unavailable", True
             except InputIntegrityError:
