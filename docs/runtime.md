@@ -235,3 +235,19 @@ Agent instructions require exact supplied passage identifiers beside supported
 claims, or document title/section for directly read references. Search hits alone
 do not require citation: only sources actually supporting a conclusion should be
 cited. Citation adequacy still requires review and is not clinical validation.
+
+
+### Provider transport scope and relevance calls
+
+`ModelTransport` currently supplies base URL and environment-key authentication for
+OpenAI-compatible services such as vLLM. LiteLLM's wider provider catalog does not
+imply universal transport support here. Azure API versions or other provider-specific
+authentication need an explicit future transport extension; do not place secrets or
+transport fields in generation kwargs.
+
+The LLM backend supports fresh relevance requests as well as preliminary/final
+requests. Relevance uses the same model and generation settings and the selected
+structured-output capability. Agent requests do not use preliminary/relevance
+structured-output mode: changing that field alone does not change Agent identity
+or trigger capability resolution. Actual model/provider/generation/runtime changes
+remain part of Agent identity. See knowledge.md for failure and filtering behavior.

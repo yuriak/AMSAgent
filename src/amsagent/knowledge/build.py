@@ -18,10 +18,11 @@ from ..preparation import (
     file_inventory,
 )
 from .contracts import Passage
+from .eligibility import EligibilityConfig
 from .ingestion import SegmentationConfig, passages_for, read_document
 from .lexical import build_lexical
 
-SCHEMA = 1
+SCHEMA = 2
 
 
 def normalized_vectors(values, rows):
@@ -65,7 +66,7 @@ class KnowledgeSnapshot:
     def load(cls, root):
         root = Path(root).resolve()
         manifest = json.loads(artifact_path(root, "manifest.json").read_text())
-        if manifest.get("schema_version") != SCHEMA:
+        if manifest.get("schema_version") not in {1, SCHEMA}:
             raise ValueError("Unsupported knowledge snapshot schema")
         result = cls(root, manifest, ())
         result.verify()
@@ -81,7 +82,7 @@ class KnowledgeSnapshot:
         return cls(root, manifest, tuple(passages))
 
 
-def build_knowledge(source, output, backend, *, segmentation=None):
+def build_knowledge(source, output, backend, *, segmentation=None, eligibility=None):
     source = Path(source).resolve()
     output = Path(output).resolve()
     if not source.is_dir():
@@ -91,6 +92,7 @@ def build_knowledge(source, output, backend, *, segmentation=None):
     if output.exists():
         raise FileExistsError(output)
     config = segmentation or SegmentationConfig()
+    eligibility = eligibility or EligibilityConfig()
     documents = []
     passages = []
     frozen = {}
@@ -127,8 +129,11 @@ def build_knowledge(source, output, backend, *, segmentation=None):
     if not passages:
         raise ValueError("No valid knowledge documents remain")
     passages = list({p.passage_id: p for p in passages}.values())
-    vectors = normalized_vectors(
-        backend.embed_documents([p.search_text for p in passages]), len(passages)
+    indexed = [p for p in passages if eligibility.allows(p)]
+    vectors = (
+        normalized_vectors(backend.embed_documents([p.search_text for p in indexed]), len(indexed))
+        if indexed
+        else np.empty((0, 0), dtype=np.float32)
     )
     output.mkdir(parents=True, exist_ok=False)
     try:
@@ -141,7 +146,10 @@ def build_knowledge(source, output, backend, *, segmentation=None):
         (output / "passages.jsonl").write_text(
             "".join(canonical_json(asdict(p)) + "\n" for p in passages), encoding="utf-8"
         )
-        lexical = build_lexical(passages)
+        (output / "index/passage_ids.json").write_text(
+            canonical_json([p.passage_id for p in indexed]) + "\n", encoding="utf-8"
+        )
+        lexical = build_lexical(indexed)
         (output / "index/lexical.json").write_text(canonical_json(lexical) + "\n", encoding="utf-8")
         np.save(output / "index/dense.npy", vectors, allow_pickle=False)
         manifest = {
@@ -149,6 +157,8 @@ def build_knowledge(source, output, backend, *, segmentation=None):
             "documents": documents,
             "skipped": skipped,
             "passage_count": len(passages),
+            "indexed_passage_count": len(indexed),
+            "eligibility": asdict(eligibility),
             "segmentation": asdict(config),
             "lexical": {
                 "algorithm": "BM25",

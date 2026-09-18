@@ -45,3 +45,13 @@ def knowledge(tmp_path):
     backend = TinyEmbedding()
     snapshot = build_knowledge(source, tmp_path / "build", backend)
     return source, HybridRetriever(snapshot, backend)
+
+
+def useful_judgments(payload, useful=True):
+    return {
+        "judgments": [
+            {"query_id": q["query_id"], "passage_id": pid, "useful": useful}
+            for q in payload["queries"]
+            for pid in q["candidate_passage_ids"]
+        ]
+    }

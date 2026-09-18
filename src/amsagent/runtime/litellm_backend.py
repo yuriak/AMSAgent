@@ -7,6 +7,7 @@ import litellm
 
 from ..engines.base import BackendOutputError, BackendRequestError, BackendUnavailable, Usage
 from ..engines.llm import PreliminaryAssessment, PreliminaryRequest, TaskResponse
+from ..engines.relevance import RelevanceOutput, RelevanceRequest
 from .profile import ModelTransport
 
 
@@ -51,9 +52,17 @@ def resolve_profile(profile):
 
 
 def messages_for(request):
+    if isinstance(request, RelevanceRequest):
+        return [
+            {"role": "system", "content": request.instructions},
+            {"role": "user", "content": request.payload_json},
+        ]
     text = "## Patient Context\n" + request.context_markdown
     if getattr(request, "retrieved_knowledge", None):
-        text += "\n\n## Retrieved Clinical Knowledge\n" + request.retrieved_knowledge
+        knowledge = request.retrieved_knowledge
+        if knowledge.startswith("# Retrieved Clinical Knowledge\n"):
+            knowledge = knowledge.split("\n", 1)[1].lstrip("\n")
+        text += "\n\n## Retrieved Clinical Knowledge\n" + knowledge
     text += "\n\n## Current Clinical Question\n" + request.task.question
     if request.task.considerations:
         text += "\n\n## Considerations\n" + request.task.considerations
@@ -75,15 +84,21 @@ class LiteLLMTaskBackend:
 
     async def complete(self, request):
         kwargs = self.profile.generation_kwargs()
-        if isinstance(request, PreliminaryRequest):
+        if isinstance(request, (PreliminaryRequest, RelevanceRequest)):
             mode = self.profile.structured_output_mode
             if mode == "json_schema":
                 kwargs["response_format"] = {
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "clinical_assessment",
+                        "name": "relevance"
+                        if isinstance(request, RelevanceRequest)
+                        else "clinical_assessment",
                         "strict": True,
-                        "schema": PreliminaryAssessment.model_json_schema(),
+                        "schema": (
+                            RelevanceOutput
+                            if isinstance(request, RelevanceRequest)
+                            else PreliminaryAssessment
+                        ).model_json_schema(),
                     },
                 }
             elif mode == "json_object":

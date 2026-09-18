@@ -10,7 +10,6 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..knowledge.formatting import format_knowledge
-from ..knowledge.retrieval import retrieve_many
 from ..preparation import PreparedRun, canonical_json, digest_bytes
 from ..reports import ClinicalReviewReport
 from ..tasks import Task, TaskPackage, load_instructions
@@ -24,6 +23,7 @@ from .base import (
     Usage,
 )
 from .knowledge_policy import KnowledgePolicy
+from .relevance import RelevanceRequest, relevance_instructions, retrieve_filtered
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,9 @@ class TaskBackend(Protocol):
 
     @property
     def identity(self) -> str: ...
-    async def complete(self, request: TaskRequest | PreliminaryRequest) -> TaskResponse: ...
+    async def complete(
+        self, request: TaskRequest | PreliminaryRequest | RelevanceRequest
+    ) -> TaskResponse: ...
 
 
 class LLMReasoningEngine:
@@ -98,7 +100,9 @@ class LLMReasoningEngine:
             "llm",
             self.backend.identity,
             (
-                ("engine_version", "4"),
+                ("engine_version", "5"),
+                ("relevance_instructions_sha256", digest_bytes(relevance_instructions().encode())),
+                ("relevance_policy", "candidates6-attempts2"),
                 ("concurrency", str(self.concurrency)),
                 ("task_attempts", str(self.task_attempts)),
                 ("instructions_sha256", digest_bytes(self.instructions.encode())),
@@ -127,7 +131,11 @@ class LLMReasoningEngine:
                 "task_id": task.id,
                 "policy": self.knowledge_policy.for_task(task.id),
                 "preliminary_attempts": [],
-                "retrieval": {"status": "not_requested", "requested": False},
+                "retrieval": {
+                    "status": "not_requested",
+                    "requested": False,
+                    "filter": {"status": "not_requested", "attempts": []},
+                },
                 "final_attempts": 0,
             }
             usages = []
@@ -180,17 +188,20 @@ class LLMReasoningEngine:
                                 trace["retrieval"]["queries"] = queries
                                 if not queries:
                                     trace["retrieval"]["status"] = "no_queries"
+                                    trace["retrieval"]["filter"]["status"] = "no_queries"
                                 elif self.knowledge is None:
                                     trace["retrieval"]["status"] = "no_collection"
                                 else:
                                     try:
-                                        hits, records = await asyncio.to_thread(
-                                            retrieve_many,
+                                        hits, records = await retrieve_filtered(
+                                            self.backend,
                                             self.knowledge,
+                                            task.question,
                                             queries,
-                                            max_queries=self.knowledge_policy.max_queries,
-                                            top_k_per_query=self.knowledge_policy.top_k_per_query,
-                                            max_total_passages=self.knowledge_policy.max_total_passages,
+                                            self.knowledge_policy,
+                                            trace["retrieval"],
+                                            usages,
+                                            trace.setdefault("model_calls", []),
                                         )
                                         knowledge_text = format_knowledge(hits) or None
                                         trace["retrieval"].update(
@@ -198,6 +209,8 @@ class LLMReasoningEngine:
                                             per_query=records,
                                             results=[asdict(hit) for hit in hits],
                                         )
+                                    except BackendRequestError:
+                                        raise
                                     except Exception as exc:  # noqa: BLE001 -- retrieval is optional evidence
                                         trace["retrieval"].update(
                                             status="failure",
@@ -225,7 +238,13 @@ class LLMReasoningEngine:
                                 nest_answer_headings(response.markdown) != response.markdown
                             )
                             retries = max(0, len(trace["preliminary_attempts"]) - 1) + attempt - 1
-                            return response, calls, retries, usages
+                            filter_calls = len(trace["retrieval"]["filter"]["attempts"])
+                            return (
+                                response,
+                                calls + filter_calls,
+                                retries + max(0, filter_calls - 1),
+                                usages,
+                            )
                         except BackendUnavailable as exc:
                             if isinstance(exc, BackendOutputError):
                                 trace.setdefault("model_calls", []).append(exc.telemetry)

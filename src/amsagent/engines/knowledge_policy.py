@@ -29,9 +29,9 @@ class KnowledgePolicy:
         ):
             raise ValueError("Unknown task or retrieval policy")
         if (
-            self.max_queries < 1
+            not 1 <= self.max_queries <= 3
             or not 1 <= self.top_k_per_query <= 3
-            or self.max_total_passages < 1
+            or not 1 <= self.max_total_passages <= 8
             or self.preliminary_retries < 0
         ):
             raise ValueError("Invalid knowledge policy limits")

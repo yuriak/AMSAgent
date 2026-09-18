@@ -7,3 +7,5 @@ Return only a JSON object with exactly these fields:
 - "preliminary_assessment": a string containing the evidence, uncertainty and preliminary interpretation;
 - "need_retrieval": a boolean;
 - "queries": an array of natural-language search strings, empty when external references are not needed.
+
+Each query must be understandable independently: include the clinical concept and relevant organism, antimicrobial, syndrome or decision context. Do not refer to “this patient”, earlier text or an unstated result. Include only necessary clinical detail, without patient identifiers.

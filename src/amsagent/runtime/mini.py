@@ -16,7 +16,7 @@ from minisweagent.models.litellm_model import LitellmModel
 from ..engines.agentic import AgentResponse
 from ..engines.base import BackendOutputError, BackendRequestError, BackendUnavailable, Usage
 from ..preparation import canonical_json, digest_bytes
-from .litellm_backend import normalize_error, resolve_profile
+from .litellm_backend import normalize_error
 from .profile import ModelTransport
 from .sandbox import BubblewrapEnvironment, SandboxConfig
 
@@ -350,7 +350,7 @@ class ClinicalAgent(DefaultAgent):
 
 class MiniSweAgentRunner:
     def __init__(self, profile, transport=None, *, config=None):
-        self.profile = resolve_profile(profile)
+        self.profile = profile
         self.transport = transport or ModelTransport()
         self.config = config or AgentRuntimeConfig()
         self.instructions = files("amsagent").joinpath("resources/agentic/runtime.md").read_text()
@@ -358,7 +358,11 @@ class MiniSweAgentRunner:
     @property
     def identity(self):
         config = {
-            "profile": self.profile.safe_config(),
+            "profile": {
+                key: value
+                for key, value in self.profile.safe_config().items()
+                if key != "structured_output_mode"
+            },
             "runtime": asdict(self.config),
             "instructions": self.instructions,
             "tools": TOOLS,

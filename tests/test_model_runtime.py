@@ -177,13 +177,15 @@ async def test_permanent_preliminary_fault_no_retry_or_fallback(
 
 
 async def test_real_backend_staged_knowledge_wiring(monkeypatch, prepared, tasks, tmp_path):
-    from knowledge_fixtures import knowledge
+    from knowledge_fixtures import knowledge, useful_judgments
 
     _, retriever = knowledge(tmp_path)
     calls = []
 
     async def complete(**kwargs):
         calls.append(kwargs)
+        if kwargs["messages"][1]["content"].startswith('{"passages"'):
+            return reply(json.dumps(useful_judgments(json.loads(kwargs["messages"][1]["content"]))))
         if "## Final Synthesis" not in kwargs["messages"][1]["content"]:
             return reply(
                 json.dumps(
@@ -203,7 +205,7 @@ async def test_real_backend_staged_knowledge_wiring(monkeypatch, prepared, tasks
     run = executor.create_run(prepared, engine, tasks)
     result = await executor.execute(run, prepared, engine, tasks)
     assert result.status == "completed" and result.validation.valid
-    assert result.output.backend_calls == 43
+    assert result.output.backend_calls == 62
     assert (
         sum("## Retrieved Clinical Knowledge" in c["messages"][1]["content"] for c in calls) == 19
     )

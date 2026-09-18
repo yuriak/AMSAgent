@@ -1,0 +1,10 @@
+[
+  {"id":"ampc", "query":"Citrobacter freundii ceftriaxone treatment selection of derepressed AmpC resistant mutants", "target_document":"eucast_expert_rules", "target_section":"Rule 3"},
+  {"id":"klebsiella", "query":"Klebsiella pneumoniae expected resistance to ampicillin and amoxicillin", "target_document":"eucast_expected_resistant", "target_section":"Rule 1.7"},
+  {"id":"enterococcus", "query":"Enterococcus faecalis unusual ampicillin resistance expected susceptible phenotype", "target_document":"eucast_expected_susceptible", "target_section":"Rule 2.7"},
+  {"id":"esbl", "query":"EUCAST Enterobacterales resistant ceftriaxone susceptible piperacillin tazobactam report as tested rule", "target_document":"eucast_expert_rules", "target_section":"Rule 6"},
+  {"id":"renal_dose", "query":"Meropenem dose and interval adjustment for adult renal impairment by creatinine clearance", "unsupported":true},
+  {"id":"duration", "query":"Recommended antibiotic duration for uncomplicated Escherichia coli bloodstream infection after stabilization and source control", "unsupported":true},
+  {"id":"sbp", "query":"Diagnostic paracentesis indications and ascitic fluid criteria for spontaneous bacterial peritonitis in cirrhosis", "unsupported":true},
+  {"id":"allergy", "query":"Penicillin allergy de-labelling criteria and cephalosporin cross-reactivity assessment", "unsupported":true}
+]

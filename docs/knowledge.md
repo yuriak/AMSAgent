@@ -43,7 +43,8 @@ knowledge-build/
   passages.jsonl      # source-faithful text and search representation
   index/
     lexical.json      # local BM25 corpus statistics
-    dense.npy         # normalized float32 passage vectors; no pickle
+    dense.npy         # normalized float32 eligible-passage vectors; no pickle
+    passage_ids.json  # ordered row-to-passage mapping for both indexes
 ```
 
 The completion manifest records schema version, timestamp, source digests and
@@ -96,7 +97,7 @@ Both engines use the same instance/interface and passage corpus. Baseline:
 A positive dense score is only a candidate threshold, not a calibrated measure of
 clinical relevance. No reranker or vector database is used.
 
-`retrieve_many` retains at most three queries by default, searches each, merges
+`retrieve_many` remains the raw multi-query utility. It retains at most three queries by default, searches each, merges
 with rank fusion, deduplicates by passage ID and caps the final set at eight.
 Matched queries and component results remain available for audit. A failed query
 preserves prior query records but propagates a distinct retrieval failure; the LLM
@@ -124,13 +125,17 @@ engine = LLMReasoningEngine(
 )
 ```
 
-`task_backend` is the caller's `TaskBackend` implementation. It handles two request
+`task_backend` is the caller's `TaskBackend` implementation. It handles three request
 types through `complete(request)`, returning `TaskResponse`:
 
 1. `PreliminaryRequest`: current task, considerations, full context and preliminary
    instructions; return JSON with exactly `preliminary_assessment`,
    `need_retrieval`, `queries`.
-2. `TaskRequest`: a new final call with task/context/instructions and optional
+2. `RelevanceRequest`: fresh JSON containing the short question, self-contained
+   queries and their candidate IDs, plus deduplicated passage title/section/text.
+   No Patient Context, preliminary assessment, history or retrieval scores. Return
+   exactly one strict boolean judgment per query-passage pair.
+3. `TaskRequest`: a new final call with task/context/instructions and optional
    `preliminary_assessment`, `retrieved_knowledge`. Serialize optional fields only
    when present; do not reuse a preliminary chat/session or add other task answers.
 
@@ -148,7 +153,7 @@ Zero hits and search failures also continue to final synthesis. Final retries
 reuse the same frozen request and do not rerun assessment/search. Final failure
 follows the existing task failure behavior.
 
-Usage/call counts include both stages and retries. Each task's private trace is in
+Usage/call counts include preliminary, relevance, final calls and retries. Each task's private trace is in
 `attempt_dir/task_traces/<task>.json`, outside model inputs. It distinguishes
 not-requested, no-query, no-collection, zero-hit, retrieval-failure and preliminary
 failure states, and records matched passages, queries, ranks and scores. Failed
@@ -188,3 +193,48 @@ references. Knowledge-supported claims should cite supplied passage IDs or sourc
 document/section identifiers. Citation is encouraged, not required by the unchanged
 report structural validator. Task Package 1.2.0 makes only the four approved
 consideration movements; all 24 IDs and main questions remain unchanged.
+
+
+## Retrieval eligibility and snapshot compatibility
+
+Schema 2 builds keep all passages and complete source documents, but exclude
+passages under standalone References, Bibliography or Reference List headings from
+both candidate indexes. Matching casefolds and collapses heading whitespace along
+the section hierarchy. Inline **References:** fields do not exclude clinical rules;
+Notes, Remarks, Appendix, Evidence and Further Reading remain eligible.
+The manifest records the eligibility policy and indexed count, and the checksummed
+row-to-ID mapping defines index membership. Passage IDs remain content-based;
+eligibility/index changes change build identity. A bibliography-only collection is
+valid but has an empty candidate index. Existing schema 1 snapshots load with their
+original behavior for reproduction; explicitly rebuild into a new directory to
+activate hygiene. Never modify a completed build in place.
+
+## LLM relevance filtering
+
+Knowledge-enabled LLM reasoning requests up to six internal candidates for each of
+at most three queries using `HybridRetriever.candidates`. Ordinary `search` remains
+capped at three. One fresh per-task relevance call classifies every query-passage
+pair; this orchestration lives outside the shared retriever. It judges whether the
+passage helps answer the query, not merely whether terms overlap. The backend uses
+the same generation profile as the other LLM calls, including structured-output
+mode; local pair-completeness/strict-boolean validation is authoritative.
+
+Two total filter attempts reuse the same frozen input. Invalid JSON/judgments,
+incomplete output or retryable service failure can retry. Exhaustion supplies no
+knowledge to final synthesis, never unfiltered candidates. Authentication/invalid
+configuration remains a terminal runtime error. A valid all-false result is
+`no_relevant_passages`, distinct from `filter_failed`.
+
+Accepted pairs retain raw ranking and original rank weights. At most three per
+query then enter the existing deterministic merge/dedup, capped at eight. Only
+accepted query associations appear in final knowledge. Final retries reuse the
+selected evidence. Traces separate raw query results, filter input/attempts/judgments,
+accepted/rejected counts, selected IDs and final supplied passages. Filter telemetry
+and judgments do not appear in clinical prompts/reports.
+
+Agent search has no LLM filter: it shares the hygiene-aware raw index and still
+returns at most three passages, while complete frozen documents remain readable.
+The diagnostic queries in resources/examples/retrieval_diagnostics.json name known
+EUCAST targets and topics unsupported by that particular collection; they are not
+a claim that such medical guidance does not exist elsewhere. No private corpus is
+bundled. Relevance classification does not validate a later claim's entailment.
