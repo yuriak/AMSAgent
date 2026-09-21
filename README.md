@@ -62,3 +62,9 @@ See [Application Service, CLI and HTTP](docs/application.md) for multi-package
 import, immutable Analyses, concurrent local workers and restart recovery.
 `amsagent app --root ./application batch-run --config batch.json cases/` operates
 without an HTTP server; `amsagent app --root ./application serve` runs the local API.
+
+The Application now includes a browser management UI for uploading Case Packages,
+submitting analyses, monitoring execution and configuring model endpoints. Run
+`amsagent app --root ./application serve` and open `http://127.0.0.1:8000/`.
+The installed wheel serves the UI without Node. See [Application guide](docs/application.md)
+and [frontend development](frontend/README.md).

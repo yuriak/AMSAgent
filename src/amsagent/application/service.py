@@ -10,11 +10,13 @@ from ..case_package import load_case_package, prepare_from_case_package
 from ..execution import RunExecutor
 from ..preparation import digest_bytes
 from .configuration import components, endpoint_config, probe
+from .management import Management
 from .storage import Registry, atomic, now, read, uid
 
 
-class ApplicationService(Registry):
-    def configure(self, *, max_active_runs=2, cancel_grace_seconds=10):
+class ApplicationService(Management, Registry):
+    @staticmethod
+    def _validate_capacity(max_active_runs, cancel_grace_seconds):
         if type(max_active_runs) is not int or max_active_runs < 1:
             raise ValueError("Global capacity must be a positive integer")
         if (
@@ -23,11 +25,14 @@ class ApplicationService(Registry):
             or not 0 < cancel_grace_seconds <= 300
         ):
             raise ValueError("Cancellation grace must be in (0,300] seconds")
-        with self.guard():
-            atomic(
-                self.root / "application.json",
-                {"max_active_runs": max_active_runs, "cancel_grace_seconds": cancel_grace_seconds},
-            )
+
+    def configure(self, *, max_active_runs=None, cancel_grace_seconds=None):
+        changes = {}
+        if max_active_runs is not None:
+            changes["max_active_runs"] = max_active_runs
+        if cancel_grace_seconds is not None:
+            changes["cancel_grace_seconds"] = cancel_grace_seconds
+        return self.update_settings(changes)
 
     @property
     def settings(self):
@@ -203,6 +208,9 @@ class ApplicationService(Registry):
         return analysis
 
     def enqueue(self, identifiers):
+        return self._enqueue(identifiers)
+
+    def _enqueue(self, identifiers, *, checked_endpoint=None):
         identifiers = list(dict.fromkeys(identifiers))
         if not identifiers:
             raise ValueError("No analyses selected")
@@ -216,7 +224,8 @@ class ApplicationService(Registry):
                     # A disabled current preset also refuses new submissions.
                     if not self.get("endpoints", a["endpoint_id"])["enabled"]:
                         raise ValueError("model_endpoint_unavailable")
-                    probe(endpoint)
+                    if endpoint != checked_endpoint:
+                        probe(endpoint)
                     checked.add(key)
                 prepared, engine, tasks = components(a["configuration"])
                 ex = RunExecutor(self.root / "runs")

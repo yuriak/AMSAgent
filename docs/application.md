@@ -195,3 +195,106 @@ has one-host ownership semantics, not a distributed multi-host scheduler. SQLite
 and file locks must work on its filesystem. Moving a root with absolute artifact
 paths or moving active workers between hosts is unsupported. Deployment/tunnelling,
 Web UI, annotation and export contracts remain separate later work.
+
+## Browser management
+
+`amsagent app --root ./application serve` now serves a production management UI at
+`http://127.0.0.1:8000/` alongside the existing API. The wheel includes all frontend
+assets; production use does not require Node/npm. Frontend development instructions
+are in `frontend/README.md`.
+
+- **Overview:** current counts, recent Analysis activity and configured endpoints.
+- **Cases:** upload multiple individual ZIP packages, inspect per-input import/reuse/
+  failure results, filter and select cases, then Run Analysis.
+- **Analyses:** polling status, operational metadata, Job history, Cancel Analysis,
+  Retry when eligible, or Run Again to create a new Analysis.
+- **Settings:** endpoint add/edit/disable/check and global concurrent Analysis limit.
+
+The Run Analysis dialog exposes only Engine and Endpoint. Case and Analysis
+metadata opens in dialogs; there are no clinical-detail routes. Reports, Patient
+Context, source data, citations, annotation and traces are outside this UI.
+The source label is separate from Adapter provenance; the latter is read from the
+verified PreparedRun in Case metadata.
+
+### Deployment defaults
+
+Set optional defaults through Python (or `POST /operations/settings_update`) before
+starting the server; direct CLI/Python writers cannot modify a server-owned root:
+
+```python
+from amsagent.application import ApplicationService
+
+service = ApplicationService("./application")
+service.update_settings({
+    "analysis_defaults": {
+        "engine_options": {
+            "llm": {"concurrency": 8, "task_attempts": 2},
+            "agentic": {},
+        },
+        # Optional: a separately built and verified knowledge snapshot.
+        # "knowledge": {"path": "/path/to/knowledge", "embedding": {
+        #     "cache_dir": "/path/to/model-cache", "local_files_only": True}},
+    }
+})
+```
+
+Defaults are not Web controls. An absent knowledge default keeps the accepted
+patient-only behavior. A configured but invalid knowledge snapshot fails the bulk
+operation with `invalid_default_knowledge`. Each created Analysis freezes resolved
+engine options, knowledge identity and endpoint configuration. Changing defaults
+or a preset affects future Analyses; Retry retains the original Analysis snapshot.
+Run Again uses current defaults and an explicitly confirmed endpoint selection.
+
+### Management service/API
+
+All operations are transport-independent methods on ApplicationService:
+
+| Operation | HTTP surface | Behavior |
+|---|---|---|
+| Management snapshot | `GET /management` | Cases, projected Analyses/Jobs, redacted endpoints, visible capacity |
+| Case metadata | `GET /cases/ID/management` | Verified Adapter provenance and Analysis history |
+| Analysis metadata | `GET /analyses/ID/management` | Operational state and derived retry capability |
+| Bulk create/submit | `POST /operations/bulk_analysis` | `case_ids`, `engine`, `endpoint_id`; deduplicates and returns per-case outcomes |
+| Cancel Analysis | `POST /operations/cancel_analysis` | `id`; resolves active Job internally |
+| Retry Analysis | `POST /operations/retry_analysis` | `id`; checks capability and enqueues a new Job |
+| Partial settings | `POST /operations/settings_update` | Only supplied settings change |
+| Partial endpoint | `POST /operations/endpoint_patch` | `id`, `changes`; profile fields merge, omitted key preserved |
+
+Existing import, endpoint creation/check, CLI and advanced API operations remain.
+Bulk submission preflights the endpoint once before creating any Analysis, then
+processes each unique Case independently. Failure of one Case does not roll back
+successful work. The response includes Analysis ID even if subsequent enqueue
+fails, so callers can inspect that retained Analysis. Worker startup still checks
+endpoint availability. A failure does not create an unbounded endpoint-wait queue.
+
+`can_retry` is an advisory read of verified core history with no model probe or
+embedding-weight initialization. Actual retry revalidates runtime components and
+endpoint availability. An active Job or terminal/unverifiable core history prevents
+Retry. A Job that failed before its first core Attempt may still be retried.
+Polling does not call endpoint probes. Connection checks are explicit and the UI
+shows the latest check in the current browser session.
+
+The UI polls every 1.5 seconds while visible and every 10 seconds while hidden.
+The upload transport remains JSON/base64 with a 128 MiB HTTP body bound; the UI
+limits raw uploads to 90 MiB per operation. For larger imports use the existing CLI.
+Settings and endpoint edits preserve hidden settings and advanced profile fields.
+Clearing a stored API key requires explicitly selecting replacement with an empty
+value. Disabling an endpoint does not rewrite historical snapshots or cancel work.
+
+### Serving examples
+
+`scripts/serve_vllm.sh` and `scripts/serve_sglang.sh` are optional reference examples.
+Any compatible existing model API can be used. Install the serving framework in a
+separate environment; neither framework is an AMSAgent dependency.
+
+```bash
+HOST=127.0.0.1 PORT=8000 TP=1 scripts/serve_vllm.sh example/model --dtype auto
+HOST=127.0.0.1 PORT=8000 TP=1 scripts/serve_sglang.sh example/model --dtype auto
+DRY_RUN=1 scripts/serve_vllm.sh example/model
+```
+
+Both support `--help`, configurable host/port/tensor parallelism and additional
+framework CLI arguments. SGLang accepts `PYTHON` to select its serving interpreter.
+Examples follow [vLLM serving](https://docs.vllm.ai/en/latest/serving/data_parallel_deployment/)
+and [SGLang server options](https://docs.sglang.ai/backend/pd_disaggregation.html).
+These scripts have no Application registry integration or cluster lifecycle logic.

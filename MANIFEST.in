@@ -3,5 +3,10 @@ recursive-include docs *.md
 recursive-include examples *.md
 recursive-include tests *.py *.json
 
+include scripts/serve_vllm.sh scripts/serve_sglang.sh scripts/build_release.sh
+include frontend/*.json frontend/*.ts frontend/*.js frontend/*.html frontend/*.md
+recursive-include frontend/src *.ts *.tsx *.css
+recursive-include frontend/e2e *.ts *.py
+
 global-exclude *-checkpoint.*
 prune docs/.ipynb_checkpoints

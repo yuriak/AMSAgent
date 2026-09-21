@@ -79,7 +79,12 @@ def probe(endpoint):
     return {"available": True, "model": endpoint["profile"]["model"]}
 
 
-def components(config):
+def components(config, *, inspect_only=False):
+    """Build execution components, or identity-only objects for management reads.
+
+    Inspection verifies the frozen knowledge snapshot but never loads an embedding
+    model. Enqueue/worker execution always constructs and validates the real backend.
+    """
     from ..engines.knowledge_policy import KnowledgePolicy
     from ..engines.llm import LLMReasoningEngine
     from ..runtime import LiteLLMTaskBackend
@@ -102,7 +107,13 @@ def components(config):
         snapshot = KnowledgeSnapshot.load(Path(k["path"]))
         if snapshot.identity != k["build_id"]:
             raise ValueError("Knowledge snapshot changed")
-        knowledge = HybridRetriever(snapshot, FastEmbedBackend(**k.get("embedding", {})))
+        if inspect_only:
+            from types import SimpleNamespace
+
+            embedding = SimpleNamespace(identity=snapshot.manifest["embedding"])
+        else:
+            embedding = FastEmbedBackend(**k.get("embedding", {}))
+        knowledge = HybridRetriever(snapshot, embedding)
     options = config.get("engine_options", {})
     if config["engine"] == "llm":
         options = dict(options)

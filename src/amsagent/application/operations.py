@@ -18,6 +18,22 @@ def public(value):
 
 
 def operate(service, operation, payload):
+    if operation == "management":
+        return service.management_snapshot()
+    if operation == "settings_update":
+        return service.update_settings(payload)
+    if operation == "endpoint_patch":
+        return service.patch_endpoint(payload["id"], payload["changes"])
+    if operation == "case_management":
+        return service.case_management(payload["id"])
+    if operation == "analysis_management":
+        return service.analysis_management(payload["id"])
+    if operation == "bulk_analysis":
+        return service.bulk_analysis(**payload)
+    if operation == "cancel_analysis":
+        return service.cancel_analysis(payload["id"])
+    if operation == "retry_analysis":
+        return service.retry_analysis(payload["id"])
     if operation == "initialize":
         service.configure(**payload)
         return service.settings

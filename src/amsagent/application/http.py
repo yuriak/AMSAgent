@@ -2,9 +2,11 @@
 
 import base64
 import json
+import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ..preparation import PreparedRun
 from .operations import operate, public
@@ -25,9 +27,42 @@ def server_for(service, host="127.0.0.1", port=8000):
             self.end_headers()
             self.wfile.write(content)
 
+        def asset(self, route):
+            relative = "index.html" if route == "/" else unquote(route).lstrip("/")
+            if any(p in {"..", ".", ""} for p in relative.split("/")) or "\\" in relative:
+                return self.reply(404, {"error": "not_found"})
+            asset = files("amsagent").joinpath("resources", "web", relative)
+            if not asset.is_file():
+                return self.reply(404, {"error": "frontend_asset_unavailable"})
+            content = asset.read_bytes()
+            self.send_response(200)
+            self.send_header(
+                "Content-Type", mimetypes.guess_type(relative)[0] or "application/octet-stream"
+            )
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Cache-Control",
+                "no-cache" if relative == "index.html" else "public, max-age=31536000, immutable",
+            )
+            self.end_headers()
+            self.wfile.write(content)
+
         def do_GET(self):
             parts = urlsplit(self.path).path.strip("/").split("/")
             try:
+                route = urlsplit(self.path).path
+                if route == "/" or route.startswith("/assets/"):
+                    return self.asset(route)
+                if parts == ["management"]:
+                    return self.reply(200, operate(service, "management", {}))
+                if (
+                    len(parts) == 3
+                    and parts[2] == "management"
+                    and parts[0] in {"cases", "analyses"}
+                ):
+                    operation = "case_management" if parts[0] == "cases" else "analysis_management"
+                    return self.reply(200, operate(service, operation, {"id": parts[1]}))
                 if parts == ["health"]:
                     return self.reply(200, {"available": True})
                 if len(parts) == 1:
@@ -56,11 +91,11 @@ def server_for(service, host="127.0.0.1", port=8000):
                 if operation == "import":
                     # JSON/base64 upload transport; never accepts arbitrary server paths.
                     paths = []
-                    for item in payload["packages"]:
-                        path = service.root / "imports" / ("upload-" + uid() + ".zip")
-                        path.write_bytes(base64.b64decode(item["base64"], validate=True))
-                        paths.append(path)
                     try:
+                        for item in payload["packages"]:
+                            path = service.root / "imports" / ("upload-" + uid() + ".zip")
+                            paths.append(path)
+                            path.write_bytes(base64.b64decode(item["base64"], validate=True))
                         result = operate(service, "import", {"paths": paths})
                     finally:
                         for path in paths:
@@ -70,8 +105,13 @@ def server_for(service, host="127.0.0.1", port=8000):
                 self.reply(200, result)
             except Exception as exc:  # noqa: BLE001 -- safe HTTP error boundary
                 code = (
-                    "model_endpoint_unavailable"
-                    if str(exc) == "model_endpoint_unavailable"
+                    str(exc)
+                    if str(exc)
+                    in {
+                        "model_endpoint_unavailable",
+                        "invalid_default_knowledge",
+                        "analysis_not_retryable",
+                    }
                     else "operation_failed"
                 )
                 self.reply(400, {"error": code})
