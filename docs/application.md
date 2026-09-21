@@ -9,7 +9,7 @@ cluster scheduler, SSH tunnel or model-server provisioning is included.
 One root contains `app.sqlite`, `application.json`, `scheduler.lock`, `imports/`,
 `cases/`, `prepared/`, `analyses/`, `jobs/` and `runs/`.
 
-SQLite has exactly five entity tables:
+SQLite has six entity tables (registry schema version 2):
 
 | Table | Purpose |
 | --- | --- |
@@ -18,6 +18,7 @@ SQLite has exactly five entity tables:
 | endpoints | Complete mutable model API presets, including internal credentials |
 | analyses | Immutable configuration snapshot, core Run ID/path and cached status |
 | jobs | Worker invocation, ownership metadata, lifecycle and diagnostic paths |
+| annotations | Current response per Analysis/task/annotator, including a frozen rubric snapshot |
 
 Clinical tables, context, reports and model traces stay in ordinary files. A unique
 package digest reuses an existing Case; a partial unique index prevents two queued
@@ -193,8 +194,7 @@ prevents concurrent execution even outside the application scheduler.
 Linux `/proc`, local processes and working POSIX file locks are required. The root
 has one-host ownership semantics, not a distributed multi-host scheduler. SQLite
 and file locks must work on its filesystem. Moving a root with absolute artifact
-paths or moving active workers between hosts is unsupported. Deployment/tunnelling,
-Web UI, annotation and export contracts remain separate later work.
+paths or moving active workers between hosts is unsupported. Deployment/tunnelling and offline export remain separate work.
 
 ## Browser management
 
@@ -211,8 +211,8 @@ are in `frontend/README.md`.
 - **Settings:** endpoint add/edit/disable/check and global concurrent Analysis limit.
 
 The Run Analysis dialog exposes only Engine and Endpoint. Case and Analysis
-metadata opens in dialogs; there are no clinical-detail routes. Reports, Patient
-Context, source data, citations, annotation and traces are outside this UI.
+metadata opens in dialogs. **Open analysis** opens the shared clinical-detail route
+for Review, Annotate and Diagnostics, described below.
 The source label is separate from Adapter provenance; the latter is read from the
 verified PreparedRun in Case metadata.
 
@@ -298,3 +298,122 @@ framework CLI arguments. SGLang accepts `PYTHON` to select its serving interpret
 Examples follow [vLLM serving](https://docs.vllm.ai/en/latest/serving/data_parallel_deployment/)
 and [SGLang server options](https://docs.sglang.ai/backend/pd_disaggregation.html).
 These scripts have no Application registry integration or cluster lifecycle logic.
+
+## Clinical review
+
+Open **Analyses → Open analysis**. Both engines share the route
+`#/analyses/<analysis-id>` and one complete Clinical Review Report beside the
+Compiled Patient Context. The canonical task navigator selects M1–M6, E1–E10 or
+F1–F8 and scrolls to that section. Scrolling never changes the selected task.
+Preamble and non-task report content remain in document order. Same-case Analysis
+switching opens another independent report.
+
+**Source Data** lists only the sealed PreparedRun workspace inventory, including
+the Data Dictionary. CSVs support bounded pages, cell search, exact local `id`
+lookup and numeric ID ranges; Markdown, text and JSON have a bounded text preview.
+Downloads return the exact verified bytes. An absent/ambiguous ID is unresolved,
+never interpreted as a row position. Agent scratch files and execution outputs
+are outside this API. File paths cannot escape the inventory through traversal,
+absolute paths or symlinks.
+
+Recognized workspace filenames link to the drawer; explicit numeric IDs/ranges
+add row highlighting. Unrecognized references remain text. Exact `CK-…` passage
+identifiers resolve against that Analysis's frozen knowledge build. Ordinary
+Review shows passage text and document provenance, without retrieval scores.
+Ambiguous title-only references are not guessed. Snapshot files must remain
+available and unchanged.
+
+## Native annotation
+
+**Annotate** shows a form immediately after the explicitly selected task's answer.
+All 24 answers remain freely scrollable. Enter a nonempty **Annotator ID** and
+choose **Use annotator ID**. This is a declarative, unauthenticated identity saved
+in browser localStorage, not an account. Responses are stored only in Application
+SQLite. Changing the identity flushes pending edits before loading that person's
+annotations.
+
+The built-in `clinical_review_v1` rubric records source-data sufficiency, overall
+quality (5–1 or unable to assess), problem categories and potential harm when
+quality is 1–3, and an optional comment. Hidden conditional fields are removed.
+Forms save after 700 ms without edits, and before task/mode/Analysis changes.
+Requests are serialized; failed saves keep the current draft and offer **Retry
+save**. Navigation is blocked while a failed draft is unsaved. Browser close/reload
+requests a save and prompts if still pending, but cannot guarantee completion if
+the process or network disappears. Keep the page open until **Saved** appears.
+
+Task indicators mean untouched (no answers), partial (required visible answers
+missing) and complete. Partial answers can be saved. Changing a report section
+does not require completing the form. Invalid field types/options are rejected.
+Concurrent edits from another tab return a conflict instead of silently replacing
+newer data; preserve the local draft and reconcile it with the current record.
+
+Registry version 1 automatically migrates transactionally to version 2. Existing
+five tables remain intact; `annotations` adds a unique index on
+`(analysis_id, task_id, annotator_id)` and a foreign key to Analysis. Each current
+record stores schema ID/version/digest/full snapshot, response and creation/update
+timestamps. There is no deletion or revision-history API. An existing record keeps
+its frozen schema after deployment configuration changes.
+
+### Deployment rubric configuration
+
+Use the Python service or `settings_update` operation to set
+`annotation_configuration` in the Application settings. The bundled
+`resources/annotation/configuration.json` is a complete example. A configuration
+contains `schemas` and `mapping`:
+
+```json
+{
+  "schemas": [{
+    "id": "local_review", "version": "1", "title": "Local review",
+    "fields": [{"id": "comment", "type": "textarea", "label": "Comment"}]
+  }],
+  "mapping": {"default": "local_review", "groups": {}, "tasks": {}}
+}
+```
+
+Supported fields: radio, checkbox, select, text, textarea; fields have stable IDs,
+labels, optional help/required flags and options where applicable. A
+`visible_when` condition references an earlier scalar field using `equals` or
+`in`, for example `{"field":"quality","in":["1","2","3"]}`. No code or
+expression evaluation is supported. Mapping precedence is task, then M/E/F group,
+then default. New annotations resolve the current mapping; saved ones keep their
+snapshot.
+
+## Execution diagnostics
+
+**Diagnostics** places the complete report above a read-only trace panel. Drag
+the horizontal divider (or focus it and press up/down) to resize independently
+scrolling panes. Select a retained attempt from the dropdown.
+
+LLM diagnostics load only the selected task: preliminary attempts/assessment,
+retrieval queries/results/filter decisions, final attempts/answer, model calls,
+usage, latency and finish reasons when retained. Agent diagnostics retain the
+case-level chronology, with All/Model/Tool/Search/Error/Prompt filters, text search
+and expandable event details. Source links reuse the drawer. **Provider-returned
+reasoning** is diagnostic material, available only in this mode.
+
+Attempt identity and sealed metadata are checked; runtime traces are explicitly
+labeled unsealed. Failed/unfinished attempts can expose available owned artifacts,
+with incomplete/unavailable labels. These files are retained observations, not
+clinical evidence or a substitute for report validation. APIs allow only known
+artifact names and sanitize credentials, transport configuration and local paths.
+
+### Review operation endpoints
+
+All operations use JSON POST `/operations/<name>` and `identifier` (Analysis ID):
+
+| Operation | Additional inputs |
+| --- | --- |
+| `review_payload` | None |
+| `workspace_inventory` | None |
+| `workspace_page` | `path`, optional `page`, `limit` (1–200), `query`, `id_start`, `id_end` |
+| `knowledge_passage` | `passage_id` |
+| `annotation_get` | `task_id`, `annotator_id` |
+| `annotation_statuses` | `annotator_id` |
+| `annotation_save` | `task_id`, `annotator_id`, `schema_digest`, `response`, `expected_updated_at` |
+| `diagnostics_index` | None |
+| `diagnostics_trace` | `attempt`, and `task_id` for LLM |
+
+For the first annotation save, `expected_updated_at` is null; subsequent saves
+send the latest returned timestamp. Exact source downloads use GET
+`/analyses/<id>/source-download?path=<inventory-relative-path>`.

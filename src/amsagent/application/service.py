@@ -9,12 +9,15 @@ from pathlib import Path
 from ..case_package import load_case_package, prepare_from_case_package
 from ..execution import RunExecutor
 from ..preparation import digest_bytes
+from .annotations import Annotations
 from .configuration import components, endpoint_config, probe
+from .diagnostics import Diagnostics
 from .management import Management
+from .review import Review
 from .storage import Registry, atomic, now, read, uid
 
 
-class ApplicationService(Management, Registry):
+class ApplicationService(Diagnostics, Annotations, Review, Management, Registry):
     @staticmethod
     def _validate_capacity(max_active_runs, cancel_grace_seconds):
         if type(max_active_runs) is not int or max_active_runs < 1:

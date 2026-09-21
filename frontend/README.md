@@ -1,8 +1,8 @@
 # Application management frontend
 
-React/TypeScript/Vite management UI. Four hash routes: Overview, Cases, Analyses,
-Settings. It calls the shared Application Service; it does not render clinical
-records, reports or reasoning traces.
+React/TypeScript/Vite Application UI. Management routes: Overview, Cases, Analyses,
+Settings. `#/analyses/<id>` opens the shared Review / Annotate / Diagnostics page.
+Both engines use one complete report renderer and the same source drawer.
 
 ## Develop and build
 
@@ -34,6 +34,7 @@ frontend dependency versions. Never edit generated assets directly. Vite's
 npx playwright install chromium
 npm run build
 npm run test:e2e
+npm run test:e2e:review
 ```
 
 The harness creates public-safe synthetic MIMIC and ALF packages and a loopback
@@ -49,7 +50,8 @@ Optional environment variables:
 - `AMSAGENT_E2E_PORT`: loopback application port (default 8765);
 - `AMSAGENT_BROWSER`: existing Chromium executable instead of Playwright's download.
 
-No credentials or application state are stored in browser localStorage. API keys
+Only the declarative Annotator ID is stored in browser localStorage; no clinical
+records, annotation responses or credentials are stored there. API keys
 are entered only in endpoint edit controls; management reads expose a boolean
 `has_api_key` and never return the existing key. Closing an edit form discards its
 unsaved key. Basic edits preserve all unmodified advanced ModelProfile fields.
@@ -57,3 +59,7 @@ unsaved key. Basic edits preserve all unmodified advanced ModelProfile fields.
 Release maintainers can run `scripts/build_release.sh` from the repository to run
 npm's locked installation, typecheck, lint, production build and `uv build` in order.
 Arguments are forwarded to `uv build`.
+
+The Review browser harness uses two synthetic sources and deterministic LLM/Agent
+fixtures. Its default port is 8766. It checks annotations across reload, full-report
+scrolling, source drawers, both diagnostic views and resizing.

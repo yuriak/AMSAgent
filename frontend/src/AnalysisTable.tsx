@@ -59,6 +59,9 @@ export function AnalysisTable({
                   <small>{duration(j?.started_at, j?.finished_at)}</small>
                 </td>
                 <td className="actions">
+                  <a className="review-link" href={`#/analyses/${a.id}`}>
+                    Open analysis
+                  </a>
                   {a.active_job ? (
                     <button
                       disabled={busy || !!j?.cancel_requested_at}

@@ -1,3 +1,5 @@
+import { reviewNavigation } from "./review/Annotation";
+import { AnalysisDetail } from "./review/AnalysisDetail";
 import { CasesPage } from "./CasesPage";
 import { AnalysisTable } from "./AnalysisTable";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +21,25 @@ const currentPage = (): Page =>
   pages.find((p) => p.toLowerCase() === location.hash.slice(1).toLowerCase()) ||
   "Overview";
 export default function App() {
+  const [route, setRoute] = useState(location.hash);
+  useEffect(() => {
+    const update = async () => {
+      const next = location.hash;
+      if (!reviewNavigation.flush || (await reviewNavigation.flush()))
+        setRoute(next);
+      else history.replaceState(null, "", route || "#analyses");
+    };
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, [route]);
+  const match = /^#\/analyses\/([A-Za-z0-9_-]+)$/.exec(route);
+  return match ? (
+    <AnalysisDetail key={match[1]} id={match[1]} />
+  ) : (
+    <ManagementApp />
+  );
+}
+function ManagementApp() {
   const [page, setPage] = useState<Page>(currentPage);
   const [data, setData] = useState<Snapshot>();
   const [error, setError] = useState("");

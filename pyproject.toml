@@ -50,7 +50,7 @@ include = ["amsagent*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-amsagent = ["resources/web/*", "resources/web/assets/*", "resources/tasks/*.json", "resources/llm/*.md", "resources/agentic/*.md",
+amsagent = ["resources/annotation/*.json", "resources/web/*", "resources/web/assets/*", "resources/tasks/*.json", "resources/llm/*.md", "resources/agentic/*.md",
             "resources/examples/*.json", "resources/knowledge/*.j2", "adapters/mimic/templates/*.j2",
             "adapters/alf/templates/*.j2", "adapters/mimic/resources/*", "adapters/alf/resources/*"]
 

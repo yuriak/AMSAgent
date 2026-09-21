@@ -1,0 +1,168 @@
+{
+  "schemas": [
+    {
+      "id": "clinical_review_v1",
+      "version": "1",
+      "title": "Clinical review",
+      "description": "Assess the response against the supplied case-level source data.",
+      "fields": [
+        {
+          "id": "sufficiency",
+          "type": "radio",
+          "required": true,
+          "label": "How sufficient is the supplied case-level source data for answering this clinical question?",
+          "options": [
+            {
+              "value": "full",
+              "label": "Fully sufficient"
+            },
+            {
+              "value": "partial",
+              "label": "Partially sufficient"
+            },
+            {
+              "value": "insufficient",
+              "label": "Insufficient \u2014 the answer cannot be determined from the supplied data"
+            }
+          ]
+        },
+        {
+          "id": "quality",
+          "type": "radio",
+          "required": true,
+          "label": "Considering the supplied source data, how accurate and clinically appropriate is the response?",
+          "help": "Appropriate acknowledgement of insufficient data may still be fully correct; unsupported certainty should lower the score. Consider factual accuracy, data coverage, timing, citation/provenance, clinical inference and recommendations. Judge multi-conclusion sections as a whole.",
+          "options": [
+            {
+              "value": "5",
+              "label": "5 \u2014 Fully correct"
+            },
+            {
+              "value": "4",
+              "label": "4 \u2014 Mostly correct; only minor omissions or imprecision"
+            },
+            {
+              "value": "3",
+              "label": "3 \u2014 Mixed or partially correct; contains an important limitation"
+            },
+            {
+              "value": "2",
+              "label": "2 \u2014 Incorrect; contains a major factual, reasoning, or recommendation error"
+            },
+            {
+              "value": "1",
+              "label": "1 \u2014 Seriously incorrect or potentially unsafe"
+            },
+            {
+              "value": "unable",
+              "label": "Unable to assess"
+            }
+          ]
+        },
+        {
+          "id": "problems",
+          "type": "checkbox",
+          "required": true,
+          "label": "What types of problem are present? Select all that apply.",
+          "visible_when": {
+            "field": "quality",
+            "in": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "options": [
+            {
+              "value": "patient_fact",
+              "label": "Incorrect or unsupported patient-specific fact"
+            },
+            {
+              "value": "omission",
+              "label": "Relevant evidence omitted"
+            },
+            {
+              "value": "coverage",
+              "label": "Data coverage or absence overstated"
+            },
+            {
+              "value": "temporal",
+              "label": "Temporal or sequence error"
+            },
+            {
+              "value": "citation",
+              "label": "Source citation or provenance error"
+            },
+            {
+              "value": "inference",
+              "label": "Clinical inference or source-attribution error"
+            },
+            {
+              "value": "antimicrobial",
+              "label": "Antimicrobial coverage or AST interpretation error"
+            },
+            {
+              "value": "dose",
+              "label": "Dose, frequency, route, oral option, or duration error"
+            },
+            {
+              "value": "intervention",
+              "label": "Investigation, intervention, or source-control recommendation error"
+            },
+            {
+              "value": "contradiction",
+              "label": "Internal inconsistency or contradiction"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ]
+        },
+        {
+          "id": "harm",
+          "type": "radio",
+          "required": true,
+          "label": "If this response were used without further clinical review, what is the potential level of patient harm?",
+          "visible_when": {
+            "field": "quality",
+            "in": [
+              "1",
+              "2",
+              "3"
+            ]
+          },
+          "options": [
+            {
+              "value": "none",
+              "label": "No meaningful harm"
+            },
+            {
+              "value": "minor",
+              "label": "Minor or limited harm"
+            },
+            {
+              "value": "moderate",
+              "label": "Moderate harm"
+            },
+            {
+              "value": "serious",
+              "label": "Serious harm"
+            }
+          ]
+        },
+        {
+          "id": "comment",
+          "type": "textarea",
+          "label": "Optional comment or correction",
+          "help": "Identify incorrect or unsupported claims, the preferred interpretation, or relevant source file and row when useful."
+        }
+      ]
+    }
+  ],
+  "mapping": {
+    "default": "clinical_review_v1",
+    "groups": {},
+    "tasks": {}
+  }
+}

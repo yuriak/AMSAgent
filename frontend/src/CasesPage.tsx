@@ -19,7 +19,9 @@ export function CasesPage({
   const filteredCases = data.cases.filter(
     (c) =>
       (!source || c.source === source) &&
-      `${caseLabel(c)} ${c.id}`.toLowerCase().includes(query.toLowerCase()),
+      `${c.source} ${c.id} ${Object.entries(c.locator).flat().join(" ")}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   );
   return (
     <>

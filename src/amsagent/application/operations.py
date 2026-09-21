@@ -18,6 +18,19 @@ def public(value):
 
 
 def operate(service, operation, payload):
+    review_operations = {
+        "review_payload",
+        "workspace_inventory",
+        "workspace_page",
+        "knowledge_passage",
+        "annotation_get",
+        "annotation_save",
+        "annotation_statuses",
+        "diagnostics_index",
+        "diagnostics_trace",
+    }
+    if operation in review_operations:
+        return getattr(service, operation)(**payload)
     if operation == "management":
         return service.management_snapshot()
     if operation == "settings_update":

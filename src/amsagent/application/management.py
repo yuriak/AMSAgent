@@ -11,11 +11,20 @@ from .storage import atomic, read
 
 class Management:
     def update_settings(self, changes):
-        allowed = {"max_active_runs", "cancel_grace_seconds", "analysis_defaults"}
+        allowed = {
+            "max_active_runs",
+            "cancel_grace_seconds",
+            "analysis_defaults",
+            "annotation_configuration",
+        }
         if not isinstance(changes, dict) or set(changes) - allowed:
             raise ValueError("Invalid application settings")
         with self.guard():
             current = {**self.settings, **changes}
+            if "annotation_configuration" in changes:
+                from .annotation_schema import configuration
+
+                configuration(changes["annotation_configuration"])
             defaults = current.get("analysis_defaults", {})
             if not isinstance(defaults, dict) or set(defaults) - {"knowledge", "engine_options"}:
                 raise ValueError("Invalid analysis defaults")

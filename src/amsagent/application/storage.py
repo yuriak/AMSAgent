@@ -83,7 +83,7 @@ class Ownership:
 
 
 class Registry:
-    TABLES = frozenset({"import_batches", "cases", "endpoints", "analyses", "jobs"})
+    TABLES = frozenset({"import_batches", "cases", "endpoints", "analyses", "jobs", "annotations"})
 
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -93,14 +93,14 @@ class Registry:
         if (self.root / "app.sqlite").exists():
             with sqlite3.connect(self.root / "app.sqlite") as check:
                 version = check.execute("PRAGMA user_version").fetchone()[0]
-            if version == 1:
+            if version == 2:
                 return
-            if version != 0:
+            if version not in (0, 1):
                 raise ValueError("Unsupported application registry version")
         with self.guard(), self.db() as db:
             for name in ("imports", "cases", "prepared", "analyses", "jobs", "runs"):
                 (self.root / name).mkdir(exist_ok=True)
-            db.executescript("""
+            schema = """
                 CREATE TABLE IF NOT EXISTS import_batches(id TEXT PRIMARY KEY, data TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, digest TEXT UNIQUE NOT NULL, data TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS endpoints(id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -111,8 +111,15 @@ class Registry:
                     data TEXT NOT NULL);
                 CREATE UNIQUE INDEX IF NOT EXISTS one_active_job ON jobs(analysis_id)
                     WHERE state IN ('queued','running');
-                PRAGMA user_version=1;
-            """)
+                CREATE TABLE IF NOT EXISTS annotations(id TEXT PRIMARY KEY,
+                    analysis_id TEXT NOT NULL REFERENCES analyses(id), task_id TEXT NOT NULL,
+                    annotator_id TEXT NOT NULL, data TEXT NOT NULL,
+                    UNIQUE(analysis_id, task_id, annotator_id));
+                PRAGMA user_version=2;
+            """
+            for statement in schema.split(";"):
+                if statement.strip():
+                    db.execute(statement)
         os.chmod(self.root / "app.sqlite", 0o600)
 
     @contextlib.contextmanager
@@ -169,6 +176,8 @@ class Registry:
             fields["digest"] = value["package_sha256"]
         if table == "analyses":
             fields.update(case_id=value["case_id"], endpoint_id=value["endpoint_id"])
+        if table == "annotations":
+            fields.update({k: value[k] for k in ("analysis_id", "task_id", "annotator_id")})
         if table == "jobs":
             fields.update(analysis_id=value["analysis_id"], state=value["state"])
         if insert:

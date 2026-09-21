@@ -6,7 +6,7 @@ import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from ..preparation import PreparedRun
 from .operations import operate, public
@@ -54,6 +54,17 @@ def server_for(service, host="127.0.0.1", port=8000):
                 route = urlsplit(self.path).path
                 if route == "/" or route.startswith("/assets/"):
                     return self.asset(route)
+                if len(parts) == 3 and parts[0] == "analyses" and parts[2] == "source-download":
+                    path = parse_qs(urlsplit(self.path).query).get("path", [""])[0]
+                    content = service.workspace_bytes(parts[1], path)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Disposition", "attachment")
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
                 if parts == ["management"]:
                     return self.reply(200, operate(service, "management", {}))
                 if (
@@ -111,6 +122,10 @@ def server_for(service, host="127.0.0.1", port=8000):
                         "model_endpoint_unavailable",
                         "invalid_default_knowledge",
                         "analysis_not_retryable",
+                        "annotation_changed_elsewhere",
+                        "annotation_schema_changed",
+                        "invalid_annotation_response",
+                        "invalid_annotator_id",
                     }
                     else "operation_failed"
                 )

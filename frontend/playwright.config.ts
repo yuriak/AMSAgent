@@ -10,6 +10,7 @@ process.env.AMSAGENT_E2E_ROOT = root;
 const port = process.env.AMSAGENT_E2E_PORT || "8765";
 export default defineConfig({
   testDir: "./e2e",
+  testMatch: "management.spec.ts",
   timeout: 120000,
   workers: 1,
   use: {

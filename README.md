@@ -52,7 +52,7 @@ The project uses a normal `src/amsagent` package layout. Task, instruction and e
 
 See [core contracts and Python usage](docs/core.md) and the [bundled example](examples/synthetic/README.md).
 
-See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. See [Clinical Knowledge build, retrieval and engine integration](docs/knowledge.md). The persistent local Application Service is described below; Web UI and model-server provisioning remain later work.
+See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. See [Clinical Knowledge build, retrieval and engine integration](docs/knowledge.md). The persistent local Application Service is described below; the management Web UI is available. Unified clinical review, native annotation and execution diagnostics are available; deployment-specific model serving remains external.
 
 See [real model runtime](docs/runtime.md) for LiteLLM, mini-SWE-agent, Bubblewrap and knowledge-enabled execution.
 
@@ -64,7 +64,8 @@ import, immutable Analyses, concurrent local workers and restart recovery.
 without an HTTP server; `amsagent app --root ./application serve` runs the local API.
 
 The Application now includes a browser management UI for uploading Case Packages,
-submitting analyses, monitoring execution and configuring model endpoints. Run
+submitting analyses, monitoring execution and configuring model endpoints. Open an Analysis
+to review its complete report, inspect source data, annotate tasks and view execution diagnostics. Run
 `amsagent app --root ./application serve` and open `http://127.0.0.1:8000/`.
 The installed wheel serves the UI without Node. See [Application guide](docs/application.md)
 and [frontend development](frontend/README.md).
