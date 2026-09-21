@@ -1,4 +1,4 @@
-"""Thin development entry point; no service or job orchestration."""
+"""CLI adapters for core utilities and the shared application service."""
 
 import argparse
 import asyncio
@@ -34,8 +34,27 @@ def main() -> int:
             export.add_argument("--workbook", type=Path, required=True)
             export.add_argument("--cohort-accession", required=True)
     add_commands(sub)
+    from .application.cli import add_commands as add_app_commands
+
+    add_app_commands(sub)
     args = parser.parse_args()
     try:
+        if args.command == "app":
+            from .application.cli import run
+
+            try:
+                return run(args)
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                message = (
+                    "model_endpoint_unavailable"
+                    if str(exc) == "model_endpoint_unavailable"
+                    else type(exc).__name__
+                )
+                parser.exit(2, f"Application operation failed: {message}\n")
+            except KeyboardInterrupt:
+                parser.exit(
+                    130, "Scheduler stopped; active workers may continue. Restart to reconcile.\n"
+                )
         if args.command == "knowledge":
             return run_knowledge(args)
         if args.command == "prepare-package":

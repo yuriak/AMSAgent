@@ -148,15 +148,21 @@ class ModelProfile:
 
 @dataclass(frozen=True)
 class ModelTransport:
-    """Process configuration: never serialized into a run or model request prompt."""
+    """Transport secrets stay outside core identity/prompts; applications may persist them."""
 
     api_base: str | None = field(default=None, repr=False)
     api_key_env: str | None = field(default=None, repr=False)
+
+    api_key: str | None = field(default=None, repr=False)
 
     def kwargs(self):
         result = {}
         if self.api_base:
             result["api_base"] = self.api_base
+        if self.api_key is not None and self.api_key_env:
+            raise ValueError("Choose one API credential source")
+        if self.api_key is not None:
+            result["api_key"] = self.api_key
         if self.api_key_env:
             key = os.environ.get(self.api_key_env)
             if not key:

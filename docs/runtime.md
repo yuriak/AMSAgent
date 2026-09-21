@@ -239,7 +239,7 @@ cited. Citation adequacy still requires review and is not clinical validation.
 
 ### Provider transport scope and relevance calls
 
-`ModelTransport` currently supplies base URL and environment-key authentication for
+`ModelTransport` supplies base URL and either a direct API key or environment-key authentication for
 OpenAI-compatible services such as vLLM. LiteLLM's wider provider catalog does not
 imply universal transport support here. Azure API versions or other provider-specific
 authentication need an explicit future transport extension; do not place secrets or
@@ -251,3 +251,7 @@ structured-output capability. Agent requests do not use preliminary/relevance
 structured-output mode: changing that field alone does not change Agent identity
 or trigger capability resolution. Actual model/provider/generation/runtime changes
 remain part of Agent identity. See knowledge.md for failure and filtering behavior.
+
+The Application Service persists complete endpoint snapshots internally and passes
+direct credentials through ModelTransport. They remain outside engine identity,
+model-facing prompts and clinical reports. See [application usage](application.md).

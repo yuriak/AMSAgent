@@ -63,11 +63,14 @@ System/run metadata remains separate from clinical prose.
 
 `RunExecutor` binds one PreparedRun, engine identity and task digest into an Analysis Run. Infrastructure retries can create multiple Execution Attempts under the same unfinished Run. A completed Run is immutable; deliberate re-execution or meaningful configuration changes require a new Run.
 
-The current executor is in-process and is not a persistent scheduler.
+The executor supports explicit cross-process loading of verified existing Runs through
+`load_run`. Retryable histories retain Attempt numbering; completed/non-retryable
+Runs remain terminal. It is not itself a scheduler. See [Application Service](application.md).
 
 ## Deferred work
 
-Reference MIMIC/ALF adapters, Case Packages and shared Clinical Knowledge retrieval are implemented. See [knowledge integration](knowledge.md) for staged task calls, Agent read-only documents, search tools and separate provenance. Application services, clinician UI integration, persistent state and cluster orchestration remain later work.
+Reference MIMIC/ALF adapters, Case Packages and shared Clinical Knowledge retrieval are implemented. See [knowledge integration](knowledge.md) for staged task calls, Agent read-only documents, search tools and separate provenance. The persistent local [Application Service](application.md) provides registry, workers
+and CLI/HTTP interfaces. Clinician UI integration and cluster orchestration remain later work.
 
 ## Real model runtime
 
