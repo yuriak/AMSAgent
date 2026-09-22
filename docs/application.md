@@ -346,10 +346,9 @@ and an optional comment. Hidden conditional fields are removed. Auto-save runs
 after 700 ms without edits and persists a **draft**, even when every required
 answer is filled. Requests are serialized; failed saves preserve the local draft.
 
-- **Cancel:** closes accidental activation without creating an empty record;
-  existing drafts and pending edits are preserved, never silently discarded.
 - **Save and Leave:** flushes pending edits, then closes the form. Drafts remain
-  unsubmitted. Opening and leaving an unchanged submitted response preserves it.
+  unsubmitted. Leaving an unchanged empty form does not create a record.
+  Opening and leaving an unchanged submitted response preserves it.
 - **Submit Annotation:** requires all currently visible required fields, stores
   explicit submission and its timestamp, then closes the form.
 
@@ -399,6 +398,11 @@ then default. New annotations resolve the current mapping; saved ones keep their
 snapshot.
 
 ## Execution diagnostics
+
+Entering **Diagnostics** first saves and leaves any active annotation. A failed save
+keeps the form open and prevents the switch. Diagnostics hides per-task Annotate
+buttons; returning to Review restores them and hides the trace panel. The task
+navigator retains its existing highlight/progress styling.
 
 **Diagnostics** places the complete report above a read-only trace panel. Drag
 the horizontal divider (or focus it and press up/down) to resize independently

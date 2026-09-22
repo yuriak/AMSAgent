@@ -99,7 +99,9 @@ for (const source of ["mimic", "alf"])
     await expect(
       page.getByRole("region", { name: "Annotation for M2" }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Save and Leave", exact: true })
+      .click();
     await expect(nav("M2")).toHaveClass(/untouched/);
     await annotate("M2").click();
     await page
@@ -147,7 +149,9 @@ for (const source of ["mimic", "alf"])
     await expect(nav("M2")).toHaveClass(/submitted/);
     await expect(page.locator(".annotation-form")).toHaveCount(0);
     await annotate("M2").click();
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Save and Leave", exact: true })
+      .click();
     await expect(nav("M2")).toHaveClass(/submitted/);
     await annotate("M2").click();
     await page

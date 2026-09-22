@@ -238,7 +238,7 @@ export function AnnotationForm({
     return (
       <div className="annotation-form">
         <p role="status">{state}</p>
-        <button onClick={leave}>Cancel</button>
+        <button onClick={leave}>Save and Leave</button>
       </div>
     );
   return (
@@ -328,9 +328,6 @@ export function AnnotationForm({
       )}
       <div className="annotation-actions">
         <button disabled={busy} onClick={leave}>
-          Cancel
-        </button>
-        <button disabled={busy} onClick={leave}>
           Save and Leave
         </button>
         <button className="submit-annotation" disabled={busy} onClick={submit}>
@@ -339,7 +336,6 @@ export function AnnotationForm({
       </div>
       <small>
         Auto-save preserves a draft. Only Submit Annotation marks it complete.
-        Cancel keeps any draft changes.
       </small>
     </section>
   );

@@ -299,7 +299,7 @@ test("save failure allows reading but preserves the form until leave succeeds", 
   localStorage.clear();
 });
 
-test("section focus and footer navigation only highlight; cancel does not create an empty draft", async () => {
+test("section focus and footer navigation only highlight; leaving does not create an empty draft", async () => {
   localStorage.setItem("amsagent.annotator", "reviewer");
   const mock = annotationMock();
   render(<AnalysisDetail id="a" />);
@@ -318,20 +318,33 @@ test("section focus and footer navigation only highlight; cancel does not create
   expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Annotate E4" }));
   await screen.findByLabelText("Comment");
-  await user.click(screen.getByText("Cancel", { exact: true }));
+  await user.click(screen.getByText("Save and Leave", { exact: true }));
   expect(mock.saves).toHaveLength(0);
   localStorage.clear();
 });
 
-test("diagnostics loads only selected LLM task and reasoning remains outside review", async () => {
-  const mock = annotationMock();
+test("diagnostics saves and leaves annotation, blocks failed saves, and restores review controls", async () => {
+  localStorage.setItem("amsagent.annotator", "reviewer");
+  const mock = annotationMock(true);
   render(<AnalysisDetail id="a" />);
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
   expect(mock.traces).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.type(await screen.findByLabelText("Comment"), "keep draft");
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Diagnostics" }));
+  await screen.findByText(/Save failed/);
+  expect(mock.traces).toEqual([]);
+  expect(screen.getByLabelText("Comment")).toHaveValue("keep draft");
+  mock.recover();
   await user.click(screen.getByRole("button", { name: "Diagnostics" }));
   await screen.findByTestId("llm-trace");
   expect(mock.traces).toEqual(["M1"]);
+  expect(mock.saves.at(-1)?.response).toEqual({ comment: "keep draft" });
+  expect(screen.queryByRole("button", { name: /^Annotate / })).toBeNull();
+  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
   expect(screen.getByText("Provider-returned reasoning")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "F8" }));
   await waitFor(() => expect(mock.traces).toEqual(["M1", "F8"]));
@@ -339,4 +352,10 @@ test("diagnostics loads only selected LLM task and reasoning remains outside rev
   expect(document.querySelectorAll(".task-section")).toHaveLength(24);
   await user.click(screen.getByRole("button", { name: "Review" }));
   expect(screen.queryByText("Provider-returned reasoning")).toBeNull();
+  expect(screen.getAllByRole("button", { name: /^Annotate / })).toHaveLength(
+    24,
+  );
+  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
+  localStorage.clear();
 });

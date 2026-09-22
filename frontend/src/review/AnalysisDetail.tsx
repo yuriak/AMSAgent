@@ -83,7 +83,9 @@ export function AnalysisDetail({ id }: { id: string }) {
   };
   const taskIndex = data.tasks.findIndex((t) => t.id === active);
   async function leave() {
-    if (await annotation.flush()) setAnnotating(undefined);
+    if (annotation.submitting || !(await annotation.flush())) return false;
+    setAnnotating(undefined);
+    return true;
   }
   async function submit() {
     if (await annotation.submit()) setAnnotating(undefined);
@@ -122,8 +124,10 @@ export function AnalysisDetail({ id }: { id: string }) {
           <button
             key={m}
             aria-pressed={mode === m}
+            disabled={annotation.submitting}
             onClick={async () => {
-              if (await annotation.flush()) setMode(m);
+              if (m === "Diagnostics" && !(await leave())) return;
+              setMode(m);
             }}
           >
             {m}
@@ -295,38 +299,42 @@ export function AnalysisDetail({ id }: { id: string }) {
                         {data.tasks.find((t) => t.id === b.task_id)?.question}
                       </h3>
                       <Markdown text={b.markdown} {...evidence} />
-                      <button
-                        aria-label={`Annotate ${b.task_id}`}
-                        className="annotate-task"
-                        disabled={
-                          !annotator || !!annotating || annotation.submitting
-                        }
-                        title={
-                          annotating
-                            ? `Leave or submit ${annotating} before starting another annotation`
-                            : !annotator
-                              ? "Enter your Annotator ID first"
-                              : "Start annotation"
-                        }
-                        onClick={() => setAnnotating(b.task_id)}
-                      >
-                        Annotate
-                      </button>
-                      {annotating === b.task_id && annotator && (
-                        <AnnotationForm
-                          record={
-                            annotation.record?.task_id === b.task_id
-                              ? annotation.record
-                              : undefined
+                      {mode !== "Diagnostics" && (
+                        <button
+                          aria-label={`Annotate ${b.task_id}`}
+                          className="annotate-task"
+                          disabled={
+                            !annotator || !!annotating || annotation.submitting
                           }
-                          state={annotation.state}
-                          update={annotation.update}
-                          retry={() => void annotation.flush()}
-                          leave={() => void leave()}
-                          submit={() => void submit()}
-                          busy={annotation.submitting}
-                        />
+                          title={
+                            annotating
+                              ? `Leave or submit ${annotating} before starting another annotation`
+                              : !annotator
+                                ? "Enter your Annotator ID first"
+                                : "Start annotation"
+                          }
+                          onClick={() => setAnnotating(b.task_id)}
+                        >
+                          Annotate
+                        </button>
                       )}
+                      {mode !== "Diagnostics" &&
+                        annotating === b.task_id &&
+                        annotator && (
+                          <AnnotationForm
+                            record={
+                              annotation.record?.task_id === b.task_id
+                                ? annotation.record
+                                : undefined
+                            }
+                            state={annotation.state}
+                            update={annotation.update}
+                            retry={() => void annotation.flush()}
+                            leave={() => void leave()}
+                            submit={() => void submit()}
+                            busy={annotation.submitting}
+                          />
+                        )}
                     </section>
                   ) : (
                     <Markdown key={i} text={b.markdown} {...evidence} />
