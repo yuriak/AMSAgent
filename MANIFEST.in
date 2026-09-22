@@ -1,6 +1,6 @@
-include .python-version uv.lock
+include .python-version uv.lock amsagent.example.toml
 recursive-include docs *.md
-recursive-include examples *.md
+recursive-include examples *.md *.py *.zip
 recursive-include tests *.py *.json
 
 include scripts/serve_vllm.sh scripts/serve_sglang.sh scripts/build_release.sh

@@ -10,7 +10,6 @@ from pathlib import Path
 
 from ..execution import RunExecutor
 from ..preparation import digest_bytes
-from .configuration import components
 from .storage import atomic, now, process_identity, read
 
 
@@ -119,7 +118,7 @@ class Scheduler:
         # Verified core terminal output has precedence over stale cached status.
         try:
             analysis = service.verified_analysis(job["analysis_id"])
-            prepared, engine, tasks = components(analysis["configuration"])
+            prepared, engine, tasks = service.components(analysis["configuration"])
             executor = RunExecutor(service.root / "runs")
             run = executor.load_run(analysis["id"], prepared, engine, tasks)
             attempts = executor.attempts(run)
@@ -154,7 +153,7 @@ class Scheduler:
                 or config["worker_token"] != job["worker_token"]
             ):
                 raise ValueError("Worker configuration mismatch")
-            prepared, engine, tasks = components(analysis["configuration"])
+            prepared, engine, tasks = service.components(analysis["configuration"])
             executor = RunExecutor(service.root / "runs")
             run = executor.load_run(analysis["id"], prepared, engine, tasks)
             job["prior_attempts"] = len(executor.attempts(run))

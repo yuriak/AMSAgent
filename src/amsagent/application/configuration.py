@@ -104,6 +104,12 @@ def components(config, *, inspect_only=False):
         from ..knowledge.embeddings import FastEmbedBackend
 
         k = config["knowledge"]
+        if not Path(k["path"]).is_dir():
+            from .paths import DeploymentPathError
+
+            raise DeploymentPathError(
+                "Knowledge resource is unavailable; configure its location or an explicit legacy_resources mapping"
+            )
         snapshot = KnowledgeSnapshot.load(Path(k["path"]))
         if snapshot.identity != k["build_id"]:
             raise ValueError("Knowledge snapshot changed")

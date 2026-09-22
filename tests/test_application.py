@@ -9,7 +9,6 @@ import time
 import urllib.request
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 import pytest
 from test_case_packages import make_package
@@ -139,7 +138,11 @@ def wait_for(scheduler, predicate, timeout=30):
             return
         time.sleep(0.05)
     jobs = scheduler.service.listing("jobs")
-    logs = [Path(j["log_path"]).read_text()[-2000:] for j in jobs if Path(j["log_path"]).exists()]
+    logs = [
+        scheduler.service.paths.managed(j["log_path"]).read_text()[-2000:]
+        for j in jobs
+        if scheduler.service.paths.managed(j["log_path"]).exists()
+    ]
     pytest.fail(str(jobs) + "\n" + "\n".join(logs))
 
 
@@ -259,7 +262,8 @@ def test_running_cancel(app, api):
         wait_for(
             scheduler,
             lambda: (
-                Path(job["status_path"]).exists() and read(job["status_path"])["phase"] == "running"
+                s.paths.managed(job["status_path"]).exists()
+                and read(s.paths.managed(job["status_path"]))["phase"] == "running"
             ),
         )
         s.cancel(job["id"])
@@ -426,7 +430,7 @@ def test_completed_core_artifact_reconciles_stale_registry(app):
         stale = s.get("analyses", a["id"], db)
         stale["status"] = "running"
         s.put("analyses", stale, db)
-    Path(job["status_path"]).unlink()
+    s.paths.managed(job["status_path"]).unlink()
     with Scheduler(ApplicationService(s.root)):
         pass
     assert s.get("jobs", job["id"])["state"] == "completed"
@@ -441,7 +445,8 @@ def test_endpoint_failure_during_core_preserves_retry(app, api):
         wait_for(
             scheduler,
             lambda: (
-                Path(job["status_path"]).exists() and read(job["status_path"])["phase"] == "running"
+                s.paths.managed(job["status_path"]).exists()
+                and read(s.paths.managed(job["status_path"]))["phase"] == "running"
             ),
         )
         api["available"] = False
@@ -558,7 +563,7 @@ def test_http_write_operations_and_upload(app, api, tmp_path):
             return json.load(response)
 
     try:
-        package = Path(s.get("cases", case)["package_path"])
+        package = s.paths.managed(s.get("cases", case)["package_path"])
         imported = post(
             "import",
             {
@@ -576,7 +581,7 @@ def test_http_write_operations_and_upload(app, api, tmp_path):
         with Scheduler(s) as scheduler:
             scheduler.tick()
         assert s.get("jobs", job["id"])["state"] == "cancelled"
-        assert not Path(job["status_path"]).exists()
+        assert not s.paths.managed(job["status_path"]).exists()
         assert post("endpoint_check", {"id": endpoint["id"]})["available"]
         api["available"] = False
         with pytest.raises(urllib.error.HTTPError) as error:
@@ -596,9 +601,8 @@ def test_frozen_config_tamper_and_agent_roundtrip(app):
         engine="agentic",
         engine_options={"step_limit": 3, "sandbox": {"timeout": 2}},
     )
-    from amsagent.application.configuration import components
 
-    prepared, engine, tasks = components(a["configuration"])
+    prepared, engine, tasks = s.components(a["configuration"])
     RunExecutor(s.root / "runs").load_run(a["id"], prepared, engine, tasks)
     config = s.root / "analyses" / a["id"] / "configuration.json"
     value = read(config)
@@ -629,7 +633,8 @@ def test_standalone_cancel_reattaches_running_worker(app, api):
         wait_for(
             scheduler,
             lambda: (
-                Path(job["status_path"]).exists() and read(job["status_path"])["phase"] == "running"
+                s.paths.managed(job["status_path"]).exists()
+                and read(s.paths.managed(job["status_path"]))["phase"] == "running"
             ),
         )
     result = subprocess.run(
@@ -676,14 +681,13 @@ async def test_terminal_exit_metadata_reconciliation(
 ):
     import asyncio
 
-    from amsagent.application.configuration import components
     from amsagent.engines.base import EngineOutput
     from amsagent.reports import ClinicalReviewReport
 
     service, _, _ = app
     a = analysis(app)
     job = service.enqueue([a["id"]])[0]
-    prepared, engine, tasks = components(a["configuration"])
+    prepared, engine, tasks = service.components(a["configuration"])
 
     async def outcome(*args):
         if terminal == "failed":
@@ -724,7 +728,7 @@ async def test_terminal_exit_metadata_reconciliation(
     if scenario == "invalid_code":
         status["exit_code"] = False
     if scenario != "missing_status":
-        atomic(Path(job["status_path"]), status)
+        atomic(service.paths.managed(job["status_path"]), status)
     scheduler = Scheduler(service)
     if scenario != "reattach":
         from unittest.mock import Mock
@@ -759,9 +763,11 @@ class NoAgentImports(importlib.abc.MetaPathFinder):
         if fullname == "amsagent.runtime.mini" or fullname.startswith("minisweagent"):
             raise AssertionError("LLM construction must not initialize Agent runtime")
 sys.meta_path.insert(0, NoAgentImports())
-from amsagent.application.configuration import components
+from amsagent.application.service import ApplicationService
+from pathlib import Path
+service = ApplicationService(Path(sys.argv[1]).parents[2])
 with open(sys.argv[1]) as f:
-    prepared, engine, tasks = components(json.load(f))
+    prepared, engine, tasks = service.components(json.load(f))
 assert engine.identity.name == "llm"
 assert not any(n.startswith("minisweagent") or n == "amsagent.runtime.mini" for n in sys.modules)
 """

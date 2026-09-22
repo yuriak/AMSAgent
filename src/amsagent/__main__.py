@@ -45,6 +45,10 @@ def main() -> int:
             try:
                 return run(args)
             except (ValueError, OSError, KeyError, TypeError) as exc:
+                from .application.paths import DeploymentPathError
+
+                if isinstance(exc, DeploymentPathError):
+                    parser.exit(2, f"Application location error: {exc}\n")
                 message = (
                     "model_endpoint_unavailable"
                     if str(exc) == "model_endpoint_unavailable"

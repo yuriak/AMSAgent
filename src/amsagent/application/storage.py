@@ -85,11 +85,17 @@ class Ownership:
 class Registry:
     TABLES = frozenset({"import_batches", "cases", "endpoints", "analyses", "jobs", "annotations"})
 
-    def __init__(self, root):
+    def __init__(self, root, *, read_only=False):
+        self.read_only = read_only
         self.root = Path(root).resolve()
-        self.root.mkdir(parents=True, exist_ok=True)
+        if not read_only:
+            self.root.mkdir(parents=True, exist_ok=True)
         self.mutex = threading.RLock()
         self.ownership = Ownership(self.root)
+        if read_only:
+            if not (self.root / "app.sqlite").is_file():
+                raise ValueError("Application registry does not exist")
+            return
         if (self.root / "app.sqlite").exists():
             with sqlite3.connect(self.root / "app.sqlite") as check:
                 version = check.execute("PRAGMA user_version").fetchone()[0]
@@ -124,11 +130,16 @@ class Registry:
 
     @contextlib.contextmanager
     def db(self):
-        db = sqlite3.connect(self.root / "app.sqlite", timeout=30)
+        if getattr(self, "read_only", False):
+            db = sqlite3.connect(
+                (self.root / "app.sqlite").as_uri() + "?mode=ro", uri=True, timeout=30
+            )
+        else:
+            db = sqlite3.connect(self.root / "app.sqlite", timeout=30)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         try:
-            db.execute("BEGIN IMMEDIATE")
+            db.execute("BEGIN" if getattr(self, "read_only", False) else "BEGIN IMMEDIATE")
             yield db
             db.commit()
         except BaseException:
@@ -139,6 +150,8 @@ class Registry:
 
     @contextlib.contextmanager
     def guard(self):
+        if getattr(self, "read_only", False):
+            raise ValueError("Read-only Application")
         with self.mutex:
             acquired = self.ownership.handle is None
             if acquired:

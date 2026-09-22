@@ -4,6 +4,9 @@ The application wraps the accepted core with SQLite, filesystem artifacts and
 local Linux worker processes. CLI and HTTP call the same Python service. No
 cluster scheduler, SSH tunnel or model-server provisioning is included.
 
+See [deployment configuration and migration](deployment.md) for portable roots and
+[read-only CSV/JSONL exports](exports.md) for audit/evaluation evidence.
+
 ## Application root and records
 
 One root contains `app.sqlite`, `application.json`, `scheduler.lock`, `imports/`,
@@ -50,7 +53,7 @@ amsagent app --root ./application report ANALYSIS_ID
 amsagent app --root ./application serve
 ```
 
-`list`/`show` accept `import_batches`, `cases`, `endpoints`, `analyses`, `jobs`.
+`list`/`show` accept `import_batches`, `cases`, `endpoints`, `analyses`, `jobs`, `annotations`.
 `import` also accepts directories of ZIPs and shell-expanded paths. Inputs remain
 independent single-case Case Package v1 archives. A failed input does not undo
 successful imports. Duplicate content is reported as reused.
@@ -115,7 +118,7 @@ in `runs/<analysis-id>/report.md`; there is no result-export package.
 
 `serve` defaults to `127.0.0.1:8000`. `--host` and `--port` are explicit overrides.
 The standard-library HTTP transport adds no new runtime dependencies. This is a
-controlled local service without authentication/RBAC or a browser UI.
+controlled local service with a bundled browser UI and no authentication/RBAC.
 
 Read routes:
 
@@ -193,8 +196,9 @@ prevents concurrent execution even outside the application scheduler.
 
 Linux `/proc`, local processes and working POSIX file locks are required. The root
 has one-host ownership semantics, not a distributed multi-host scheduler. SQLite
-and file locks must work on its filesystem. Moving a root with absolute artifact
-paths or moving active workers between hosts is unsupported. Deployment/tunnelling and offline export remain separate work.
+and file locks must work on its filesystem. Stopped deployments can be moved using the [portable path/migration procedure](deployment.md).
+Moving active workers between hosts is unsupported. Deployment/tunnelling and offline
+Review packaging remain separate work; CSV/JSONL evidence exports are available.
 
 ## Browser management
 

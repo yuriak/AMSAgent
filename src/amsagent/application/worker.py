@@ -9,6 +9,7 @@ from pathlib import Path
 from ..execution import RunExecutor
 from ..preparation import digest_bytes
 from .configuration import components, probe
+from .paths import ApplicationPaths, deployment_for
 from .storage import atomic, now, process_identity, read
 
 
@@ -16,7 +17,9 @@ async def run(path, expected_digest):
     if digest_bytes(path.read_bytes()) != expected_digest:
         return 2
     config = read(path)
-    directory = path.parent
+    directory = path.resolve().parent
+    app_root = directory.parent.parent
+    paths = ApplicationPaths(app_root, deployment_for(app_root))
     status = {
         "job_id": config["job_id"],
         "worker_token": config["worker_token"],
@@ -58,8 +61,8 @@ async def run(path, expected_digest):
         if read(directory / "launch.json").get("worker_token") != config["worker_token"]:
             raise ValueError("Invalid launch handshake")
         await asyncio.to_thread(probe, config["configuration"]["endpoint"])
-        prepared, engine, tasks = components(config["configuration"])
-        executor = RunExecutor(Path(config["app_root"]) / "runs")
+        prepared, engine, tasks = components(paths.configuration(config["configuration"]))
+        executor = RunExecutor(app_root / "runs")
         run = executor.load_run(config["analysis_id"], prepared, engine, tasks)
         publish(phase="running")
         result = await executor.execute(run, prepared, engine, tasks)

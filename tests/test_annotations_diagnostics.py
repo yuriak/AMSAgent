@@ -1,7 +1,6 @@
 # ruff: noqa: F811
 import json
 import sqlite3
-from pathlib import Path
 
 import pytest
 from test_application import api, app, no_network  # noqa: F401
@@ -105,7 +104,7 @@ async def test_llm_selected_trace_secrets_and_integrity(app):
     a = await complete(s, case, ep)
     assert s.diagnostics_index(a["id"])["attempts"][0]["status"] == "completed"
     assert s.diagnostics_trace(a["id"], 1, "M1")["trace"]["task_id"] == "M1"
-    path = Path(a["run_path"]) / "attempts/0001/task_traces/M1.json"
+    path = s.paths.managed(a["run_path"]) / "attempts/0001/task_traces/M1.json"
     value = json.loads(path.read_text())
     value["model_calls"] = [
         {
@@ -125,10 +124,10 @@ async def test_llm_selected_trace_secrets_and_integrity(app):
             s.diagnostics_trace(a["id"], 1, task)
     path.unlink()
     assert not s.diagnostics_trace(a["id"], 1, "M1")["available"]
-    path.symlink_to(Path(a["run_path"]) / "run.json")
+    path.symlink_to(s.paths.managed(a["run_path"]) / "run.json")
     with pytest.raises(ValueError):
         s.diagnostics_trace(a["id"], 1, "M1")
-    (Path(a["run_path"]) / "attempts/0001/attempt.json").write_text("{}")
+    (s.paths.managed(a["run_path"]) / "attempts/0001/attempt.json").write_text("{}")
     assert s.diagnostics_index(a["id"])["attempts"][0]["status"] == "unavailable"
     with pytest.raises(ValueError):
         s.diagnostics_trace(a["id"], 1, "M2")
@@ -137,7 +136,7 @@ async def test_llm_selected_trace_secrets_and_integrity(app):
 def test_agent_partial_case_level_trace(app):
     s, case, ep = app
     a = s.create_analysis(case, ep["id"], engine="agentic")
-    attempt = Path(a["run_path"]) / "attempts/0001"
+    attempt = s.paths.managed(a["run_path"]) / "attempts/0001"
     runtime = attempt / "runtime"
     runtime.mkdir(parents=True)
     (runtime / "trajectory.json").write_text(

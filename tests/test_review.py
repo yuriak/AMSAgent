@@ -1,17 +1,15 @@
 # ruff: noqa: F811
-from pathlib import Path
 
 import pytest
 from test_application import api, app, no_network  # noqa: F401
 from test_case_packages import make_package
 
-from amsagent.application.configuration import components
 from amsagent.execution import RunExecutor
 
 
 async def complete(s, case, endpoint, **kwargs):
     a = s.create_analysis(case, endpoint["id"], **kwargs)
-    prepared, engine, tasks = components(a["configuration"])
+    prepared, engine, tasks = s.components(a["configuration"])
     ex = RunExecutor(s.root / "runs")
     run = ex.load_run(a["id"], prepared, engine, tasks)
     result = await ex.execute(run, prepared, engine, tasks)
@@ -47,7 +45,9 @@ def test_workspace_pages_exact_bytes_and_bounds(app, tmp_path, source):
     assert len(page["rows"]) <= 1
     assert (
         s.workspace_bytes(a["id"], csv_file)
-        == (Path(a["configuration"]["prepared_path"]) / "workspace" / csv_file).read_bytes()
+        == (
+            s.paths.managed(a["configuration"]["prepared_path"]) / "workspace" / csv_file
+        ).read_bytes()
     )
     assert not s.workspace_page(a["id"], csv_file, id_start="missing")["resolved"]
     assert s.workspace_page(a["id"], csv_file, query="nonexistent-needle")["total"] == 0
@@ -62,7 +62,7 @@ def test_workspace_pages_exact_bytes_and_bounds(app, tmp_path, source):
             s.workspace_bytes(a["id"], path)
     with pytest.raises(ValueError):
         s.workspace_page(a["id"], csv_file, limit=201)
-    original = Path(a["configuration"]["prepared_path"]) / "workspace" / csv_file
+    original = s.paths.managed(a["configuration"]["prepared_path"]) / "workspace" / csv_file
     original.unlink()
     original.symlink_to(tmp_path / "outside")
     with pytest.raises(ValueError):

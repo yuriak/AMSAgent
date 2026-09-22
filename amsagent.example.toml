@@ -1,0 +1,22 @@
+# Copy to amsagent.toml. Paths are relative to this file, independent of cwd.
+[paths]
+application = "data/application"
+case_packages = "data/case_packages"
+clinical_knowledge = "data/clinical_knowledge"
+embedding_cache = "data/embedding_cache"
+
+# Optional: set after building an approved collection. This is a directory name;
+# each Analysis separately freezes and verifies its build identity.
+# [knowledge]
+# default_build = "references"
+# local_files_only = false
+
+# Optional deliberate external mounts. Values may be absolute.
+# [external]
+# hospital_source = "/mnt/clinical-source"
+
+# Only needed for old sealed Analyses with external absolute references.
+# Longest matching old prefix wins; targets must be logical references.
+# [legacy_resources]
+# "/previous/knowledge" = "resource://clinical_knowledge"
+# "/previous/embedding-cache" = "resource://embedding_cache"

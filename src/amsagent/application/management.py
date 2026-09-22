@@ -1,11 +1,10 @@
 """Management projections and workflows shared by browser, CLI and Python callers."""
 
 from dataclasses import asdict
-from pathlib import Path
 
 from ..execution import RunExecutor
 from ..preparation import PreparedRun
-from .configuration import components, probe
+from .configuration import probe
 from .storage import atomic, read
 
 
@@ -33,6 +32,8 @@ class Management:
                 raise ValueError("Invalid engine defaults")
             if not all(isinstance(v, dict) for v in options.values()):
                 raise ValueError("Invalid engine options")
+            if defaults.get("knowledge"):
+                defaults["knowledge"] = self.paths.knowledge(defaults["knowledge"], freeze=True)
             self._validate_capacity(current["max_active_runs"], current["cancel_grace_seconds"])
             atomic(self.root / "application.json", current)
         return current
@@ -51,7 +52,7 @@ class Management:
 
     def case_management(self, identifier):
         case = self.get("cases", identifier)
-        prepared = PreparedRun.load(Path(case["prepared_path"]))
+        prepared = PreparedRun.load(self.paths.managed(case["prepared_path"]))
         if prepared.id != case["prepared_id"]:
             raise ValueError("PreparedRun identity changed")
         return {
@@ -77,7 +78,7 @@ class Management:
         if not active and a["status"] != "completed":
             try:
                 a = self.verified_analysis(identifier)
-                prepared, engine, tasks = components(a["configuration"], inspect_only=True)
+                prepared, engine, tasks = self.components(a["configuration"], inspect_only=True)
                 executor = RunExecutor(self.root / "runs")
                 run = executor.load_run(identifier, prepared, engine, tasks)
                 attempts = executor.attempts(run)
@@ -88,7 +89,7 @@ class Management:
         endpoint = config["endpoint"]
         # Only operational fields; do not send runtime credentials/options to the UI.
         try:
-            task = read(Path(a["run_path"]) / "run.json")
+            task = read(self.paths.managed(a["run_path"]) / "run.json")
             if not isinstance(task, dict):
                 task = {}
         except (OSError, ValueError):
@@ -161,7 +162,7 @@ class Management:
                 from ..knowledge import KnowledgeSnapshot
 
                 try:
-                    KnowledgeSnapshot.load(Path(knowledge["path"]))
+                    KnowledgeSnapshot.load(self.paths.resource(knowledge["path"]))
                 except Exception:  # noqa: BLE001 -- stable deployment error
                     raise ValueError("invalid_default_knowledge") from None
             options = defaults.get("engine_options", {}).get(engine, {})

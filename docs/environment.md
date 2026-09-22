@@ -78,7 +78,7 @@ Keep these concerns distinct:
 - the ADC quota project and permission to use it;
 - dataset-specific access, including MIMIC notes where needed.
 
-Pass the query project through deployment configuration. Do not hard-code a
+Pass the query project explicitly to the BigQuery source client. Do not hard-code a
 developer's project into the adapter. Keep credentials, API keys and private
 endpoints outside tracked files. Do not mount them into an agent's Case Workspace.
 
@@ -111,7 +111,7 @@ Use only synthetic prompts for model connectivity checks. Check Slurm job access
 to the same interpreter, ADC and network independently of interactive execution.
 
 The public repository must remain usable without private datasets, cluster
-configuration, or the parent development workspace. Local `.venv`, credentials
+configuration. Local `.venv`, credentials
 and generated artifacts are not versioned.
 
 ## References

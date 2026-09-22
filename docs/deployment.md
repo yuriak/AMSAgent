@@ -1,0 +1,105 @@
+# Portable deployment
+
+Copy `amsagent.example.toml` to `amsagent.toml`. The configuration directory is
+the deployment root. Relative configuration paths resolve there, never against
+the command's working directory. A default installation contains:
+
+```text
+amsagent.toml
+data/
+  application/       # registry, managed imports, PreparedRuns, Analyses and Jobs
+  case_packages/     # optional incoming package collection
+  clinical_knowledge/
+  embedding_cache/
+```
+
+```bash
+amsagent app --deployment amsagent.toml init
+amsagent app --deployment amsagent.toml serve
+```
+
+Without `--root` or `--deployment`, `app` looks for `./amsagent.toml`.
+`app --root ./application ...` remains available without a deployment file.
+The optional `--root` overrides the configured Application path. An explicitly
+configured Application records a relative binding to its TOML so local Workers
+can use the same resource locations. It contains no model-facing information.
+
+## References and Clinical Knowledge
+
+New Application-owned records use relative references (`prepared/<case-id>`,
+`runs/<analysis-id>`, `jobs/<job-id>/status.json`). Runtime resolution rejects
+traversal and symlink escapes. Import uses a verified managed package copy;
+the original upload can subsequently be removed.
+
+Knowledge settings support these references:
+
+- `resource://clinical_knowledge/references`: relative to that configured root;
+- `resource://embedding_cache/.`: the configured CPU embedding cache;
+- `resource://NAME/subdirectory`: an entry in `[external]`;
+- `deployment://subdirectory`: relative to the configuration directory;
+- `application://subdirectory`: relative to the Application root.
+
+Ordinary relative resource paths are also configuration-relative (Application-relative
+in direct `--root` mode). Explicit absolute external mounts are allowed and stay
+absolute when no configured resource root represents them. Missing resources fail
+explicitly. `[external]` records locations; it does not import source data or grant
+an Agent filesystem access. `case_packages` is an optional storage convention;
+CLI import accepts explicit filenames/directories.
+
+An Analysis freezes the knowledge build identity independently of its logical
+location. Opening a different snapshot at that location fails verification.
+`[knowledge].default_build` supplies a directory beneath `clinical_knowledge` for
+Management bulk submissions unless saved Application defaults override it.
+Direct `analysis-create` accepts an explicit knowledge configuration; it does not
+implicitly change an existing Analysis or enable retrieval. See [Knowledge](knowledge.md).
+
+## Move a deployment
+
+1. Stop `serve`, CLI schedulers and all Workers; reconcile running Jobs first.
+2. Back up the complete deployment, including SQLite, all managed artifacts,
+   knowledge builds and configuration. Treat it as sensitive clinical storage.
+3. Move/copy the complete deployment; keep relative directory relationships intact.
+4. Update deliberately external absolute mounts in TOML if necessary.
+5. Reopen with `amsagent app --deployment /new/location/amsagent.toml serve`.
+
+Reports, annotations, attempt history, identifiers and hashes stay unchanged.
+If moving only the Application rather than the complete deployment, supply its
+new `--root` and the intended `--deployment` explicitly to rebind the configuration.
+Do not modify sealed Analysis/Worker JSON to change paths.
+
+## Existing roots with absolute paths
+
+Normalize while stopped, before moving where possible:
+
+```bash
+amsagent app --root /current/application migrate-paths
+```
+
+For an already moved legacy root:
+
+```bash
+amsagent app --root /new/application --deployment /new/amsagent.toml \
+  migrate-paths --from-root /old/application
+```
+
+The command validates package/PreparedRun/Run/Worker identities, backs up registry
+and operational settings under `backups/paths-*`, then normalizes managed records.
+It saves an explicit old-root mapping in `path-migration.json`. Sealed historical
+Analysis configurations and Worker files retain their original bytes and hashes;
+readers verify these before resolving locations. Running Jobs block migration.
+Keep the compatibility map with the Application. Repeating normalization preserves
+IDs and evidence and creates another backup.
+
+External old resources must be mapped deliberately in TOML, for example:
+
+```toml
+[legacy_resources]
+"/old/shared/references" = "resource://clinical_knowledge"
+"/old/shared/embedding-cache" = "resource://embedding_cache"
+```
+
+Do not map a filesystem root or substitute strings in sealed files. A build-ID
+mismatch is an integrity failure, not a path problem. Inspect/restore the correct
+snapshot instead. Backups preserve the previous registry and settings; keep a
+complete pre-move backup as well. Restore only while stopped, alongside its
+matching artifacts/configuration.

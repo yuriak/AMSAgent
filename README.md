@@ -1,71 +1,109 @@
 # AMSAgent
 
-AMSAgent is an end-to-end framework for blood-culture review and antimicrobial stewardship.
+AMSAgent is an end-to-end framework for blood-culture review and antimicrobial
+stewardship. It prepares clinical records, runs either task-level LLM reasoning
+or a case-level tool-using Agent, and provides one browser interface for reviewing
+reports, source evidence and clinician annotations.
 
-## Development setup
+```text
+Case Package / source records → Site Adapter → PreparedRun
+  ├─ Compiled Patient Context → LLM Reasoning
+  └─ Case Workspace          → Agentic Reasoning
+           ↓
+Clinical Review Report → shared structural validation → Review / Annotation
+```
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/):
+Both engines answer the same 24 tasks (M1–M6, E1–E10, F1–F8). Optional Clinical
+Knowledge uses a frozen, separately built collection. Model serving is external:
+provide an available OpenAI-compatible endpoint. No GPU, Torch, local vLLM
+inference or model-server management is required by this package.
+
+## Install and start
+
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From a standalone checkout:
 
 ```bash
 uv python install 3.12
-uv sync --locked --managed-python
+uv sync --locked --managed-python --extra excel --extra knowledge
+source .venv/bin/activate
+cp amsagent.example.toml amsagent.toml
+amsagent app --deployment amsagent.toml init
+amsagent app --deployment amsagent.toml serve
 ```
 
-Optional source-adapter dependencies can be added when needed:
+Open `http://127.0.0.1:8000/`. The wheel includes the production frontend;
+Node is only needed to develop/rebuild it. Linux local processes/POSIX locks are
+required; Agent tool execution additionally requires working **Bubblewrap**.
+LLM reasoning does not initialize the Agent runtime.
+
+1. In **Settings**, add your compatible model endpoint and served model name.
+2. In **Cases**, upload the fictional
+   [MIMIC and ALF example ZIPs](examples/cases/README.md).
+3. Select cases and run an LLM or Agentic Analysis.
+4. Open the completed Analysis to read Patient Context and Report, inspect Source
+   Data and knowledge citations, and annotate tasks. **Save and Leave** preserves
+   drafts; **Submit** records explicit submission. Diagnostics exposes execution
+   evidence and saves/leaves annotation editing before switching modes.
+
+The incoming Case Package is copied into managed storage. Every Analysis freezes
+its inputs and model settings; changing presets affects new Analyses. The server
+schedules queued work with global and endpoint-specific capacity limits.
+
+## CLI and exports
+
+The same service supports direct commands and blocking batch execution:
 
 ```bash
-uv sync --locked --managed-python --extra bigquery --extra excel
+amsagent app --deployment amsagent.toml import examples/cases/packages/*.zip
+amsagent app --deployment amsagent.toml list cases
+amsagent app --deployment amsagent.toml export annotations --format csv --output annotations.csv
+amsagent app --deployment amsagent.toml export analyses --format jsonl --output analyses.jsonl
 ```
 
-See [environment setup](docs/environment.md) for dependency groups and cluster notes.
+Mutating standalone CLI commands require the server to be stopped; use browser/API
+operations while it owns the root. Exports are read-only. See the [Application
+CLI/API guide](docs/application.md) for endpoint configuration, Analysis creation,
+submission and batch execution.
 
-## Run the bundled example
+## Guides
 
-```bash
-uv run --locked python -m amsagent demo --engine both --output ./demo-output
-```
+| Topic | Guide |
+| --- | --- |
+| Dependencies, BigQuery authentication | [Environment](docs/environment.md) |
+| Portable paths, configuration, existing-root migration | [Deployment](docs/deployment.md) |
+| Contracts, Python API, model-facing boundaries | [Core](docs/core.md) |
+| MIMIC/ALF preparation and Case Package contracts | [Adapters](docs/adapters.md) |
+| CPU FastEmbed knowledge builds and retrieval | [Clinical Knowledge](docs/knowledge.md) |
+| LLM/Agent runtime and compatible API settings | [Runtime](docs/runtime.md) |
+| Management, Review, Source, Annotation, Diagnostics | [Application](docs/application.md) |
+| CSV/JSONL evidence semantics | [Exports](docs/exports.md) |
+| Fictional packages and reproducible generation | [Examples](examples/cases/README.md) |
+| Frontend development | [Frontend](frontend/README.md) |
 
-Use a new output directory on each invocation. The command prepares one example case and executes two independent Analysis Runs from the same PreparedRun:
+## Scope and limitations
 
-```text
-source + caller-selected case/specimen/time
-  → Site Adapter → PreparedRun
-      ├─ Compiled Patient Context → LLM Reasoning Engine
-      └─ Case Workspace          → Agentic Reasoning Engine
-  → Clinical Review Report → shared parser / structural validator
-```
+This is a research/demo system, not an autonomous clinical decision-maker.
+Structural validation establishes report consumability, not clinical correctness.
+Generation, retrieval and citation errors remain possible. Clinicians must review
+outputs against the underlying records. Reference Adapters preserve source-specific
+clinical semantics; they do not define a universal hospital schema.
 
-Both paths produce all 24 clinical task sections (M1–M6, E1–E10, F1–F8).
+The local Application has no authentication/RBAC, distributed scheduler, study
+assignment manager, comparison UI or offline Review package. Keep clinical storage,
+exports, credentials and licensed knowledge material private. Serve through an
+appropriately controlled deployment. Model-server lifecycle, network tunnels and
+institution-specific integration remain external. Move deployments only when stopped.
 
-Inspect `prepared/prepared.json`, `runs/llm/report.md`, `runs/agentic/report.md`, and each Run's `result.json` beneath the output directory.
-
-## Develop and verify
+## Development
 
 ```bash
 python -m pytest -q
-ruff check src tests
-ruff format --check src tests
+ruff check src tests examples/cases
+ruff format --check src tests examples/cases
 uv build
 ```
 
-The project uses a normal `src/amsagent` package layout. Task, instruction and example resources are included in the wheel, and `python -m amsagent demo` works outside a source checkout after installation.
-
-See [core contracts and Python usage](docs/core.md) and the [bundled example](examples/synthetic/README.md).
-
-See [MIMIC and ALF reference adapters](docs/adapters.md) for source-specific Python APIs, workspace contents and reference-time behavior. See [Clinical Knowledge build, retrieval and engine integration](docs/knowledge.md). The persistent local Application Service is described below; the management Web UI is available. Unified clinical review, native annotation and execution diagnostics are available; deployment-specific model serving remains external.
-
-See [real model runtime](docs/runtime.md) for LiteLLM, mini-SWE-agent, Bubblewrap and knowledge-enabled execution.
-
-## Persistent local application
-
-See [Application Service, CLI and HTTP](docs/application.md) for multi-package
-import, immutable Analyses, concurrent local workers and restart recovery.
-`amsagent app --root ./application batch-run --config batch.json cases/` operates
-without an HTTP server; `amsagent app --root ./application serve` runs the local API.
-
-The Application now includes a browser management UI for uploading Case Packages,
-submitting analyses, monitoring execution and configuring model endpoints. Open an Analysis
-to review its complete report, inspect source data, annotate tasks and view execution diagnostics. Run
-`amsagent app --root ./application serve` and open `http://127.0.0.1:8000/`.
-The installed wheel serves the UI without Node. See [Application guide](docs/application.md)
-and [frontend development](frontend/README.md).
+Public tests use fictional data and controlled model substitutes. A separate
+[deterministic core example](examples/synthetic/README.md) is available through
+`amsagent demo`; it does not call a real endpoint and is not the clinical workflow
+shown above. No mock OpenAI server is distributed as a user deployment component.

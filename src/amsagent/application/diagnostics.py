@@ -6,7 +6,6 @@ from dataclasses import asdict
 
 from ..preparation import artifact_path, canonical_json, digest_bytes
 from ..tasks import load_task_package
-from .configuration import components
 
 META = {
     "attempt",
@@ -100,7 +99,7 @@ def read_json(root, name):
 class Diagnostics:
     def _diagnostic_inputs(self, identifier):
         analysis, prepared = self.review_inputs(identifier)
-        _, engine, tasks = components(analysis["configuration"], inspect_only=True)
+        _, engine, tasks = self.components(analysis["configuration"], inspect_only=True)
         root = artifact_path(self.root, f"runs/{identifier}")
         run = read_json(root, "run.json")
         seal = artifact_path(root, "run.sha256")

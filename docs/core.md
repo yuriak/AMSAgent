@@ -70,7 +70,9 @@ Runs remain terminal. It is not itself a scheduler. See [Application Service](ap
 ## Deferred work
 
 Reference MIMIC/ALF adapters, Case Packages and shared Clinical Knowledge retrieval are implemented. See [knowledge integration](knowledge.md) for staged task calls, Agent read-only documents, search tools and separate provenance. The persistent local [Application Service](application.md) provides registry, workers
-and CLI/HTTP interfaces. Clinician UI integration and cluster orchestration remain later work.
+and CLI/HTTP interfaces. Management, clinical Review, Annotation and Diagnostics are implemented; cluster
+orchestration remains external. Portable deployment and read-only exports are
+described in [deployment](deployment.md) and [exports](exports.md).
 
 ## Real model runtime
 

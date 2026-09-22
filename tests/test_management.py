@@ -1,12 +1,10 @@
 # ruff: noqa: F811
 import json
-from pathlib import Path
 
 import pytest
 from knowledge_fixtures import TinyEmbedding, collection
 from test_application import api, app, no_network  # noqa: F401 -- shared loopback fixtures
 
-from amsagent.application.configuration import components
 from amsagent.application.storage import atomic
 from amsagent.engines.base import BackendUnavailable
 from amsagent.execution import RunExecutor
@@ -77,7 +75,7 @@ def test_case_provenance(app):
     result = s.case_management(case)
     assert result["adapter"] == {"name": "mimic", "version": "1.0.0"}
     assert "adapter" not in s.get("cases", case)
-    Path(s.get("cases", case)["prepared_path"], "context.md").write_text("tampered")
+    (s.paths.managed(s.get("cases", case)["prepared_path"]) / "context.md").write_text("tampered")
     with pytest.raises(ValueError):
         s.case_management(case)
 
@@ -105,7 +103,7 @@ def test_default_knowledge_frozen_and_invalid_rejected(app, tmp_path, monkeypatc
 async def test_derived_retry_from_verified_core(app, retryable, monkeypatch):
     s, case, e = app
     a = s.create_analysis(case, e["id"])
-    prepared, engine, tasks = components(a["configuration"])
+    prepared, engine, tasks = s.components(a["configuration"])
 
     async def failure(*args, **kwargs):
         raise (BackendUnavailable("offline") if retryable else ValueError("terminal"))
@@ -115,7 +113,7 @@ async def test_derived_retry_from_verified_core(app, retryable, monkeypatch):
     run = executor.load_run(a["id"], prepared, engine, tasks)
     await executor.execute(run, prepared, engine, tasks)
     assert s.analysis_management(a["id"])["can_retry"] is retryable
-    metadata = Path(a["run_path"], "run.json")
+    metadata = s.paths.managed(a["run_path"]) / "run.json"
     atomic(metadata, {"corrupt": True})
     assert not s.analysis_management(a["id"])["can_retry"]
 

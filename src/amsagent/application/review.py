@@ -4,26 +4,24 @@ import csv
 import io
 import mimetypes
 from dataclasses import asdict
-from pathlib import Path
 
 from ..execution import RunExecutor
 from ..preparation import PreparedRun, artifact_path, digest_bytes, relative_path
 from ..reports import validate_report
 from ..tasks import load_task_package
-from .configuration import components
 
 
 class Review:
     def review_inputs(self, identifier):
         analysis = self.verified_analysis(identifier)
-        prepared = PreparedRun.load(Path(analysis["configuration"]["prepared_path"]))
+        prepared = PreparedRun.load(self.paths.managed(analysis["configuration"]["prepared_path"]))
         if prepared.id != analysis["configuration"]["prepared_id"]:
             raise ValueError("review_inputs_changed")
         return analysis, prepared
 
     def review_report(self, identifier):
         analysis, prepared = self.review_inputs(identifier)
-        _, engine, tasks = components(analysis["configuration"], inspect_only=True)
+        _, engine, tasks = self.components(analysis["configuration"], inspect_only=True)
         executor = RunExecutor(self.root / "runs")
         run = executor.load_run(identifier, prepared, engine, tasks)
         attempts = executor.attempts(run)
@@ -181,7 +179,7 @@ class Review:
             raise ValueError("knowledge_not_available")
         from ..knowledge import KnowledgeSnapshot
 
-        snapshot = KnowledgeSnapshot.load(Path(config["path"]))
+        snapshot = KnowledgeSnapshot.load(self.paths.resource(config["path"]))
         if snapshot.identity != config["build_id"]:
             raise ValueError("knowledge_changed")
         passage = next((p for p in snapshot.passages if p.passage_id == passage_id), None)

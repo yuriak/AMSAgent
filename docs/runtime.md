@@ -16,7 +16,7 @@ Agent tool execution requires Linux and a working `bwrap` system executable with
 namespace support. Its absence is an error; there is no unrestricted subprocess
 fallback. The Python installation/venv used to launch AMSAgent is mounted read-only
 at neutral sandbox paths. Python, pandas and installed dependencies are available;
-the parent checkout, host home, credentials and knowledge index are not mounted.
+the host checkout, host home, credentials and knowledge index are not mounted.
 Only the report and scratch directory are writable in the case workspace. Private
 per-attempt temporary/home storage is available as `/tmp` and `/agent-home`.
 

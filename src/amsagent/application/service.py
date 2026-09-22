@@ -10,14 +10,48 @@ from ..case_package import load_case_package, prepare_from_case_package
 from ..execution import RunExecutor
 from ..preparation import digest_bytes
 from .annotations import Annotations
-from .configuration import components, endpoint_config, probe
+from .configuration import components as build_components
+from .configuration import endpoint_config, probe
 from .diagnostics import Diagnostics
+from .exports import Exports
 from .management import Management
+from .migration import PathMigration
+from .paths import (
+    ApplicationPaths,
+    Deployment,
+    bind_deployment,
+    deployment_for,
+    deployment_is_bound,
+)
 from .review import Review
 from .storage import Registry, atomic, now, read, uid
 
 
-class ApplicationService(Diagnostics, Annotations, Review, Management, Registry):
+class ApplicationService(
+    Exports, PathMigration, Diagnostics, Annotations, Review, Management, Registry
+):
+    def __init__(self, root=None, *, deployment=None, read_only=False):
+        if root is None:
+            deployment = (
+                deployment
+                if isinstance(deployment, Deployment)
+                else Deployment(deployment or "amsagent.toml")
+            )
+            root = deployment.application
+        self.deployment = deployment_for(root, deployment)
+        super().__init__(root, read_only=read_only)
+        self.paths = ApplicationPaths(self.root, self.deployment)
+        if (
+            deployment is not None
+            and not read_only
+            and not deployment_is_bound(self.root, self.deployment)
+        ):
+            with self.guard():
+                bind_deployment(self.root, self.deployment)
+
+    def components(self, config, *, inspect_only=False):
+        return build_components(self.paths.configuration(config), inspect_only=inspect_only)
+
     @staticmethod
     def _validate_capacity(max_active_runs, cancel_grace_seconds):
         if type(max_active_runs) is not int or max_active_runs < 1:
@@ -40,7 +74,12 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
     @property
     def settings(self):
         path = self.root / "application.json"
-        return read(path) if path.exists() else {"max_active_runs": 2, "cancel_grace_seconds": 10}
+        value = read(path) if path.exists() else {"max_active_runs": 2, "cancel_grace_seconds": 10}
+        if self.deployment and self.deployment.knowledge_default():
+            value.setdefault("analysis_defaults", {}).setdefault(
+                "knowledge", self.deployment.knowledge_default()
+            )
+        return value
 
     def endpoint(self, value, identifier=None):
         config = endpoint_config(value)
@@ -96,7 +135,7 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
                         case = json.loads(row[0])
                         from ..preparation import PreparedRun
 
-                        PreparedRun.load(Path(case["prepared_path"])).verify()
+                        PreparedRun.load(self.paths.managed(case["prepared_path"])).verify()
                         outcome = {"index": index, "status": "reused", "case_id": case["id"]}
                     else:
                         identifier = uid()
@@ -116,9 +155,9 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
                             "locator": package.locator,
                             "review_time": package.review_time.isoformat(),
                             "package_sha256": digest,
-                            "package_path": str(package_path),
+                            "package_path": self.paths.reference(package_path),
                             "prepared_id": prepared.id,
-                            "prepared_path": str(prepared.root),
+                            "prepared_path": self.paths.reference(prepared.root),
                             "created_at": now(),
                         }
                         atomic(self.root / "cases" / (identifier + ".json"), case)
@@ -157,7 +196,7 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
             case = self.get("cases", case_id)
             endpoint = self.get("endpoints", endpoint_id)
             config = {
-                "prepared_path": case["prepared_path"],
+                "prepared_path": self.paths.reference(case["prepared_path"]),
                 "endpoint": endpoint,
                 "engine": engine,
                 "engine_options": engine_options or {},
@@ -166,11 +205,12 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
             if knowledge:
                 from ..knowledge import KnowledgeSnapshot
 
-                knowledge = dict(knowledge)
-                knowledge["path"] = str(Path(knowledge["path"]).resolve())
-                knowledge["build_id"] = KnowledgeSnapshot.load(Path(knowledge["path"])).identity
+                knowledge = self.paths.knowledge(knowledge, freeze=True)
+                knowledge["build_id"] = KnowledgeSnapshot.load(
+                    self.paths.resource(knowledge["path"])
+                ).identity
                 config["knowledge"] = knowledge
-            prepared, backend, tasks = components(config)
+            prepared, backend, tasks = self.components(config)
             if engine == "llm":
                 config["engine_options"] = {
                     "concurrency": backend.concurrency,
@@ -194,7 +234,7 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
                 "status": "pending",
                 "configuration": config,
                 "configuration_sha256": digest_bytes((path / "configuration.json").read_bytes()),
-                "run_path": str(self.root / "runs" / run.id),
+                "run_path": "runs/" + run.id,
             }
             with self.db() as db:
                 self.put("analyses", record, db, insert=True)
@@ -230,7 +270,7 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
                     if endpoint != checked_endpoint:
                         probe(endpoint)
                     checked.add(key)
-                prepared, engine, tasks = components(a["configuration"])
+                prepared, engine, tasks = self.components(a["configuration"])
                 ex = RunExecutor(self.root / "runs")
                 run = ex.load_run(a["id"], prepared, engine, tasks)
                 if ex.attempts(run) and not ex.attempts(run)[-1].retryable:
@@ -259,14 +299,14 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
                         "job_id": job["id"],
                         "analysis_id": a["id"],
                         "worker_token": job["worker_token"],
-                        "app_root": str(self.root),
+                        "app_root": ".",
                         "configuration": a["configuration"],
                     }
                     atomic(path / "worker.json", config)
                     job.update(
                         config_sha256=digest_bytes((path / "worker.json").read_bytes()),
-                        log_path=str(path / "worker.log"),
-                        status_path=str(path / "status.json"),
+                        log_path=self.paths.reference(path / "worker.log"),
+                        status_path=self.paths.reference(path / "status.json"),
                     )
                     self.put("jobs", job, db, insert=True)
                     a["status"] = "pending"
@@ -289,7 +329,7 @@ class ApplicationService(Diagnostics, Annotations, Review, Management, Registry)
 
     def report(self, identifier):
         a = self.verified_analysis(identifier)
-        prepared, engine, tasks = components(a["configuration"])
+        prepared, engine, tasks = self.components(a["configuration"])
         executor = RunExecutor(self.root / "runs")
         run = executor.load_run(identifier, prepared, engine, tasks)
         attempts = executor.attempts(run)

@@ -5,7 +5,6 @@ import json
 import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
-from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from ..preparation import PreparedRun
@@ -82,7 +81,7 @@ def server_for(service, host="127.0.0.1", port=8000):
                     value = operate(service, "show", {"entity": parts[0], "id": parts[1]})
                 elif len(parts) == 3 and parts[0] == "cases" and parts[2] == "context":
                     case = service.get("cases", parts[1])
-                    prepared = PreparedRun.load(Path(case["prepared_path"]))
+                    prepared = PreparedRun.load(service.paths.managed(case["prepared_path"]))
                     value = {"markdown": prepared.context.read(prepared.root)}
                 elif len(parts) == 3 and parts[0] == "analyses" and parts[2] == "report":
                     value = operate(service, "report", {"id": parts[1]})

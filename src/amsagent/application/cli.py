@@ -10,8 +10,24 @@ from .service import ApplicationService
 
 def add_commands(sub):
     app = sub.add_parser("app", help="Persistent local application")
-    app.add_argument("--root", type=Path, required=True)
+    app.add_argument("--root", type=Path, help="Application root (compatible direct mode)")
+    app.add_argument(
+        "--deployment",
+        type=Path,
+        help="Deployment TOML; defaults to ./amsagent.toml without --root",
+    )
     commands = app.add_subparsers(dest="app_command", required=True)
+    exports = commands.add_parser("export", help="Read-only audit/evaluation evidence")
+    exports.add_argument("kind", choices=("annotations", "analyses"))
+    exports.add_argument("--format", choices=("csv", "jsonl"), default="jsonl")
+    exports.add_argument(
+        "--output", type=Path, help="New file outside Application root; otherwise stdout"
+    )
+    exports.add_argument("--submitted-only", action="store_true")
+    migration = commands.add_parser(
+        "migrate-paths", help="Normalize a stopped legacy root, preserving sealed evidence"
+    )
+    migration.add_argument("--from-root", type=Path)
     init = commands.add_parser("init")
     init.add_argument("--max-active-runs", type=int, default=2)
     put = commands.add_parser("endpoint-put")
@@ -42,8 +58,18 @@ def add_commands(sub):
 
 
 def run(args):
-    service = ApplicationService(args.root)
     command = args.app_command
+    service = ApplicationService(
+        args.root, deployment=args.deployment, read_only=command == "export"
+    )
+    if command == "export":
+        from .exports import export
+
+        export(service, args.kind, args.format, args.output, submitted_only=args.submitted_only)
+        return 0
+    if command == "migrate-paths":
+        print(json.dumps(service.migrate_paths(args.from_root), indent=2))
+        return 0
     if command == "serve":
         from .http import serve
 
