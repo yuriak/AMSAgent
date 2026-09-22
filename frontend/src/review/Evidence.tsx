@@ -1,8 +1,44 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { operation } from "../api";
-import { Modal } from "../components";
 import { Markdown } from "./Markdown";
 import type { SourceTarget, WorkspaceFile, SourcePage } from "./types";
+function EvidenceDrawer({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    close.current?.focus({ preventScroll: true });
+    return () => previous?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <aside
+      className="evidence-drawer"
+      role="dialog"
+      aria-label={title}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <header className="evidence-header">
+        <h2>{title}</h2>
+        <button ref={close} aria-label="Close dialog" onClick={onClose}>
+          Close ×
+        </button>
+      </header>
+      <div className="evidence-body">{children}</div>
+    </aside>
+  );
+}
 export function SourceDrawer({
   id,
   files,
@@ -49,29 +85,26 @@ export function SourceDrawer({
     };
   }, [id, file, page, query, bounds]);
   return (
-    <Modal title="Source Data" onClose={onClose}>
+    <EvidenceDrawer title="Source Data" onClose={onClose}>
       <div className="source-toolbar">
-        <label>
-          File
-          <select
-            aria-label="File"
-            value={file}
-            onChange={(e) => {
-              setFile(e.target.value);
-              setPage(0);
-              setQuery("");
-              setJump("");
-              setBounds({});
-            }}
-          >
-            {files.map((f) => (
-              <option key={f.path} value={f.path}>
-                {f.path}
-                {f.is_dictionary ? " · Data Dictionary" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        <nav className="source-tabs" aria-label="Source files">
+          {files.map((f) => (
+            <button
+              key={f.path}
+              aria-pressed={file === f.path}
+              onClick={() => {
+                setFile(f.path);
+                setPage(0);
+                setQuery("");
+                setJump("");
+                setBounds({});
+              }}
+            >
+              {f.path}
+              {f.is_dictionary ? " · Data Dictionary" : ""}
+            </button>
+          ))}
+        </nav>
         <label>
           Cell search
           <input
@@ -175,7 +208,7 @@ export function SourceDrawer({
           </footer>
         </>
       )}
-    </Modal>
+    </EvidenceDrawer>
   );
 }
 export function KnowledgeView({
@@ -206,7 +239,7 @@ export function KnowledgeView({
     };
   }, [id, passage]);
   return (
-    <Modal title="Clinical Knowledge" onClose={onClose}>
+    <EvidenceDrawer title="Clinical Knowledge" onClose={onClose}>
       <p className="knowledge-label">{passage}</p>
       {error ? (
         <p role="alert">
@@ -232,6 +265,6 @@ export function KnowledgeView({
       ) : (
         <p>Loading reference…</p>
       )}
-    </Modal>
+    </EvidenceDrawer>
   );
 }

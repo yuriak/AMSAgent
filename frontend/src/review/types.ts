@@ -65,6 +65,6 @@ export type Annotation = {
   schema: Schema;
   schema_digest: string;
   response: ResponseData;
-  status: "untouched" | "partial" | "complete";
+  status: "untouched" | "draft" | "submitted";
   updated_at?: string | null;
 };

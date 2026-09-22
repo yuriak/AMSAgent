@@ -28,9 +28,11 @@ export function useAnnotation(
 ) {
   const [record, setRecord] = useState<Annotation>();
   const [state, setState] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const current = useRef<Annotation | undefined>(undefined),
     dirty = useRef(false),
+    submission = useRef(false),
     revision = useRef(0),
     saving = useRef<Promise<boolean> | undefined>(undefined),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -65,7 +67,13 @@ export function useAnnotation(
           dirty.current = revision.current !== version;
           setRecord({ ...current.current });
           setStatuses((s) => ({ ...s, [saved.task_id]: saved.status }));
-          setState(dirty.current ? "Unsaved changes" : "Saved");
+          setState(
+            dirty.current
+              ? "Unsaved changes"
+              : saved.status === "submitted"
+                ? "Submitted"
+                : "Draft saved",
+          );
         } catch {
           setState(
             "Save failed. Your changes remain here; retry before leaving.",
@@ -81,9 +89,10 @@ export function useAnnotation(
     return ok;
   }, [id]);
   useEffect(() => {
-    reviewNavigation.flush = flush;
+    const guard = async () => !submission.current && (await flush());
+    reviewNavigation.flush = guard;
     const before = (e: BeforeUnloadEvent) => {
-      if (dirty.current || saving.current) {
+      if (dirty.current || saving.current || submission.current) {
         void flush();
         e.preventDefault();
         e.returnValue = "";
@@ -91,7 +100,7 @@ export function useAnnotation(
     };
     window.addEventListener("beforeunload", before);
     return () => {
-      if (reviewNavigation.flush === flush) delete reviewNavigation.flush;
+      if (reviewNavigation.flush === guard) delete reviewNavigation.flush;
       window.removeEventListener("beforeunload", before);
       clearTimeout(timer.current);
     };
@@ -106,24 +115,24 @@ export function useAnnotation(
     current.current = undefined;
     setRecord(undefined);
     setState("Loading annotation…");
-    Promise.all([
-      operation<Annotation>("annotation_get", {
-        identifier: id,
-        task_id: task,
-        annotator_id: annotator,
-      }),
-      operation<Record<string, string>>("annotation_statuses", {
-        identifier: id,
-        annotator_id: annotator,
-      }),
-    ])
-      .then(([r, s]) => {
+    operation<Annotation>("annotation_get", {
+      identifier: id,
+      task_id: task,
+      annotator_id: annotator,
+    })
+      .then((r) => {
         if (!ignore) {
           current.current = r;
           dirty.current = false;
           setRecord(r);
-          setStatuses(s);
-          setState(r.updated_at ? "Saved" : "Not started");
+          setStatuses((s) => ({ ...s, [task]: r.status }));
+          setState(
+            r.status === "submitted"
+              ? "Submitted"
+              : r.updated_at
+                ? "Draft saved"
+                : "Not started",
+          );
         }
       })
       .catch(() => {
@@ -133,6 +142,65 @@ export function useAnnotation(
       ignore = true;
     };
   }, [id, task, annotator, enabled]);
+  useEffect(() => {
+    let ignore = false;
+    setStatuses({});
+    if (annotator)
+      operation<Record<string, string>>("annotation_statuses", {
+        identifier: id,
+        annotator_id: annotator,
+      })
+        .then((s) => {
+          if (!ignore) setStatuses((current) => ({ ...s, ...current }));
+        })
+        .catch(() => {
+          if (!ignore) setState("Annotation progress unavailable.");
+        });
+    return () => {
+      ignore = true;
+    };
+  }, [id, annotator]);
+  async function submit() {
+    if (submission.current) return false;
+    submission.current = true;
+    setSubmitting(true);
+    try {
+      if (!(await flush()) || !current.current) return false;
+      const r = current.current;
+      const incomplete = r.schema.fields.some(
+        (f) =>
+          visible(f, r.response) &&
+          f.required &&
+          (Array.isArray(r.response[f.id])
+            ? r.response[f.id].length === 0
+            : !String(r.response[f.id] || "").trim()),
+      );
+      if (incomplete) {
+        setState("Complete the required fields before submitting.");
+        return false;
+      }
+      const saved = await operation<Annotation>("annotation_save", {
+        identifier: id,
+        task_id: r.task_id,
+        annotator_id: r.annotator_id,
+        response: r.response,
+        schema_digest: r.schema_digest,
+        expected_updated_at: r.updated_at ?? null,
+        submit: true,
+      });
+      current.current = saved;
+      setRecord(saved);
+      setStatuses((s) => ({ ...s, [saved.task_id]: saved.status }));
+      setState("Submitted");
+      return true;
+    } catch {
+      setState("Submission failed. Your draft is preserved; please retry.");
+      return false;
+    } finally {
+      submission.current = false;
+      setSubmitting(false);
+    }
+  }
   function update(key: string, value: string | string[]) {
     if (!current.current) return;
     const r = current.current;
@@ -147,20 +215,32 @@ export function useAnnotation(
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 700);
   }
-  return { record, state, statuses, update, flush };
+  return { record, state, statuses, update, flush, submit, submitting };
 }
 export function AnnotationForm({
   record,
   state,
   update,
   retry,
+  leave,
+  submit,
+  busy,
 }: {
   record?: Annotation;
   state: string;
   update: (key: string, value: string | string[]) => void;
   retry: () => void;
+  leave: () => void;
+  submit: () => void;
+  busy: boolean;
 }) {
-  if (!record) return <p role="status">{state}</p>;
+  if (!record)
+    return (
+      <div className="annotation-form">
+        <p role="status">{state}</p>
+        <button onClick={leave}>Cancel</button>
+      </div>
+    );
   return (
     <section
       className="annotation-form"
@@ -170,82 +250,96 @@ export function AnnotationForm({
         {record.schema.title} · {record.task_id}
       </h4>
       <p>{record.schema.description}</p>
-      {record.schema.fields
-        .filter((f) => visible(f, record.response))
-        .map((f) => (
-          <fieldset key={f.id}>
-            <legend>
-              {f.label}
-              {f.required ? " *" : ""}
-            </legend>
-            {f.help && <p className="field-help">{f.help}</p>}
-            {f.type === "radio" || f.type === "checkbox" ? (
-              f.options?.map((o) => (
-                <label className="choice" key={o.value}>
-                  <input
-                    type={f.type}
-                    name={`${record.task_id}-${f.id}`}
-                    checked={
-                      f.type === "radio"
-                        ? record.response[f.id] === o.value
-                        : (record.response[f.id] || []).includes(o.value)
-                    }
-                    onChange={(e) =>
-                      update(
-                        f.id,
+      <fieldset disabled={busy} className="annotation-fields">
+        {record.schema.fields
+          .filter((f) => visible(f, record.response))
+          .map((f) => (
+            <fieldset key={f.id}>
+              <legend>
+                {f.label}
+                {f.required ? " *" : ""}
+              </legend>
+              {f.help && <p className="field-help">{f.help}</p>}
+              {f.type === "radio" || f.type === "checkbox" ? (
+                f.options?.map((o) => (
+                  <label className="choice" key={o.value}>
+                    <input
+                      type={f.type}
+                      name={`${record.task_id}-${f.id}`}
+                      checked={
                         f.type === "radio"
-                          ? o.value
-                          : e.target.checked
-                            ? [
-                                ...((record.response[f.id] as string[]) || []),
-                                o.value,
-                              ]
-                            : (
-                                (record.response[f.id] as string[]) || []
-                              ).filter((v) => v !== o.value),
-                      )
-                    }
-                  />
-                  {o.label}
-                </label>
-              ))
-            ) : f.type === "select" ? (
-              <select
-                aria-label={f.label}
-                value={String(record.response[f.id] || "")}
-                onChange={(e) => update(f.id, e.target.value)}
-              >
-                <option value="">Select…</option>
-                {f.options?.map((o) => (
-                  <option key={o.value} value={o.value}>
+                          ? record.response[f.id] === o.value
+                          : (record.response[f.id] || []).includes(o.value)
+                      }
+                      onChange={(e) =>
+                        update(
+                          f.id,
+                          f.type === "radio"
+                            ? o.value
+                            : e.target.checked
+                              ? [
+                                  ...((record.response[f.id] as string[]) ||
+                                    []),
+                                  o.value,
+                                ]
+                              : (
+                                  (record.response[f.id] as string[]) || []
+                                ).filter((v) => v !== o.value),
+                        )
+                      }
+                    />
                     {o.label}
-                  </option>
-                ))}
-              </select>
-            ) : f.type === "textarea" ? (
-              <textarea
-                aria-label={f.label}
-                maxLength={12000}
-                value={String(record.response[f.id] || "")}
-                onChange={(e) => update(f.id, e.target.value)}
-              />
-            ) : (
-              <input
-                aria-label={f.label}
-                maxLength={12000}
-                value={String(record.response[f.id] || "")}
-                onChange={(e) => update(f.id, e.target.value)}
-              />
-            )}
-          </fieldset>
-        ))}
+                  </label>
+                ))
+              ) : f.type === "select" ? (
+                <select
+                  aria-label={f.label}
+                  value={String(record.response[f.id] || "")}
+                  onChange={(e) => update(f.id, e.target.value)}
+                >
+                  <option value="">Select…</option>
+                  {f.options?.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.type === "textarea" ? (
+                <textarea
+                  aria-label={f.label}
+                  maxLength={12000}
+                  value={String(record.response[f.id] || "")}
+                  onChange={(e) => update(f.id, e.target.value)}
+                />
+              ) : (
+                <input
+                  aria-label={f.label}
+                  maxLength={12000}
+                  value={String(record.response[f.id] || "")}
+                  onChange={(e) => update(f.id, e.target.value)}
+                />
+              )}
+            </fieldset>
+          ))}
+      </fieldset>
       <p role="status">{state}</p>
       {state.startsWith("Save failed") && (
         <button onClick={retry}>Retry save</button>
       )}
+      <div className="annotation-actions">
+        <button disabled={busy} onClick={leave}>
+          Cancel
+        </button>
+        <button disabled={busy} onClick={leave}>
+          Save and Leave
+        </button>
+        <button className="submit-annotation" disabled={busy} onClick={submit}>
+          Submit Annotation
+        </button>
+      </div>
       <small>
-        Required answers determine completion; partial annotations are saved
-        automatically.
+        Auto-save preserves a draft. Only Submit Annotation marks it complete.
+        Cancel keeps any draft changes.
       </small>
     </section>
   );

@@ -194,7 +194,10 @@ function annotationMock(fail = false) {
           updated_at: null,
         }
       );
-    if (op === "annotation_statuses") return {};
+    if (op === "annotation_statuses")
+      return Object.fromEntries(
+        Object.entries(records).map(([k, r]) => [k, r.status]),
+      );
     if (op === "annotation_save") {
       if (failed) throw new Error("network");
       saves.push(body);
@@ -204,7 +207,7 @@ function annotationMock(fail = false) {
         schema: rubric,
         schema_digest: "digest",
         response: body.response,
-        status: "partial",
+        status: body.submit ? "submitted" : "draft",
         updated_at: String(saves.length),
       };
       return records[task];
@@ -235,53 +238,88 @@ function annotationMock(fail = false) {
   };
 }
 
-test("annotation flushes old task, clears hidden fields, keeps full report, and restores saved values", async () => {
+test("reading stays independent of annotation; leaving preserves a draft and submitting is explicit", async () => {
   localStorage.setItem("amsagent.annotator", "reviewer");
   const mock = annotationMock();
   render(<AnalysisDetail id="a" />);
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
-  await user.click(screen.getByRole("button", { name: "Annotate" }));
-  await screen.findByLabelText("2 — Incorrect");
-  await user.click(screen.getByLabelText("2 — Incorrect"));
+  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.click(await screen.findByLabelText("2 — Incorrect"));
   await user.click(screen.getByLabelText("Evidence omitted"));
   await user.click(screen.getByLabelText("5 — Fully correct"));
   expect(screen.queryByLabelText("Evidence omitted")).toBeNull();
   await user.type(screen.getByLabelText("Comment"), "old task draft");
   await user.click(screen.getByRole("button", { name: "M2" }));
-  await screen.findByRole("region", { name: "Annotation for M2" });
-  expect(mock.saves.at(-1)?.task_id).toBe("M1");
+  expect(document.querySelector("#task-M2")).toHaveClass("active-task");
+  expect(
+    screen.getByRole("region", { name: "Annotation for M1" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Annotate M2" })).toBeDisabled();
+  await user.click(screen.getByText("Save and Leave"));
   expect(mock.saves.at(-1)?.response).toEqual({
     quality: "5",
     comment: "old task draft",
   });
-  expect(document.querySelectorAll(".task-section")).toHaveLength(24);
-  expect(
-    screen.getAllByRole("region", { name: /Annotation for/ }),
-  ).toHaveLength(1);
-  await user.click(screen.getByRole("button", { name: "M1" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull(),
+  );
+  expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
+  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
   expect(await screen.findByLabelText("Comment")).toHaveValue("old task draft");
+  await user.click(screen.getByText("Submit Annotation"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "M1" })).toHaveClass("submitted"),
+  );
+  expect(mock.saves.at(-1)?.submit).toBe(true);
+  expect(document.querySelectorAll(".task-section")).toHaveLength(24);
   localStorage.clear();
 });
 
-test("save failure preserves draft and blocks explicit task switch until retry succeeds", async () => {
+test("save failure allows reading but preserves the form until leave succeeds", async () => {
   localStorage.setItem("amsagent.annotator", "reviewer");
   const mock = annotationMock(true);
   render(<AnalysisDetail id="a" />);
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
-  await user.click(screen.getByRole("button", { name: "Annotate" }));
+  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
   await user.type(await screen.findByLabelText("Comment"), "retain me");
-  await user.click(screen.getByRole("button", { name: "M2" }));
+  await user.click(screen.getByText("Save and Leave"));
   await screen.findByText(/Save failed/);
-  expect(document.querySelector("#task-M1")).toHaveClass("active-task");
+  await user.click(screen.getByRole("button", { name: "M2" }));
+  expect(document.querySelector("#task-M2")).toHaveClass("active-task");
   expect(screen.getByLabelText("Comment")).toHaveValue("retain me");
   mock.recover();
   await user.click(screen.getByText("Retry save"));
-  await screen.findByText("Saved");
-  await user.click(screen.getByRole("button", { name: "M2" }));
+  await screen.findByText("Draft saved");
+  await user.click(screen.getByText("Save and Leave"));
+  await user.click(screen.getByRole("button", { name: "Annotate M2" }));
   await screen.findByRole("region", { name: "Annotation for M2" });
   expect(mock.saves[0].response).toEqual({ comment: "retain me" });
+  localStorage.clear();
+});
+
+test("section focus and footer navigation only highlight; cancel does not create an empty draft", async () => {
+  localStorage.setItem("amsagent.annotator", "reviewer");
+  const mock = annotationMock();
+  render(<AnalysisDetail id="a" />);
+  const user = userEvent.setup();
+  await screen.findByText("Case summary.");
+  await user.click(screen.getByText("Answer for E3."));
+  expect(screen.getByRole("button", { name: "E3" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await user.click(screen.getByText("Next", { exact: true }));
+  expect(screen.getByRole("button", { name: "E4" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Annotate E4" }));
+  await screen.findByLabelText("Comment");
+  await user.click(screen.getByText("Cancel", { exact: true }));
+  expect(mock.saves).toHaveLength(0);
   localStorage.clear();
 });
 

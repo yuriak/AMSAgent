@@ -209,7 +209,10 @@ class Diagnostics:
             for message in trajectory.get("messages", []):
                 safe = {k: v for k, v in message.items() if k in MESSAGE}
                 if "extra" in safe:
-                    safe["extra"] = {k: v for k, v in safe["extra"].items() if k in EXTRA}
+                    extra = safe["extra"]
+                    safe["extra"] = {k: v for k, v in extra.items() if k in EXTRA}
+                    if extra.get("exception_info"):
+                        safe["extra"]["has_error"] = True
                 messages.append(safe)
             searches = []
             path = artifact_path(folder, "knowledge_search.jsonl")

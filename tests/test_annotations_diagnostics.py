@@ -69,7 +69,7 @@ async def test_annotations_frozen_unique_partial_conflict_and_isolation(app):
     first = s.annotation_save(
         identifier, "M1", "reviewer", {"quality": "2"}, record["schema_digest"]
     )
-    assert first["status"] == "partial"
+    assert first["status"] == "draft"
     with pytest.raises(ValueError, match="changed_elsewhere"):
         s.annotation_save(identifier, "M1", "reviewer", {}, first["schema_digest"])
     second = s.annotation_save(
@@ -80,7 +80,7 @@ async def test_annotations_frozen_unique_partial_conflict_and_isolation(app):
         first["schema_digest"],
         first["updated_at"],
     )
-    assert second["id"] == first["id"] and second["status"] == "complete"
+    assert second["id"] == first["id"] and second["status"] == "draft"
     assert len(s.listing("annotations")) == 1
     changed = configuration()
     changed["schemas"][0]["title"] = "New rubric"
@@ -88,7 +88,7 @@ async def test_annotations_frozen_unique_partial_conflict_and_isolation(app):
     assert s.annotation_get(identifier, "M1", "reviewer")["schema_digest"] == first["schema_digest"]
     assert s.annotation_get(identifier, "M2", "reviewer")["schema_digest"] != first["schema_digest"]
     assert s.annotation_get(identifier, "M1", "another")["status"] == "untouched"
-    assert s.annotation_statuses(identifier, "reviewer")["M1"] == "complete"
+    assert s.annotation_statuses(identifier, "reviewer")["M1"] == "draft"
     pending = s.create_analysis(case, ep["id"])
     with pytest.raises(ValueError):
         s.annotation_get(pending["id"], "M1", "r")
@@ -215,3 +215,72 @@ def test_custom_field_types_and_type_rejection():
     schema["fields"][0]["help"] = {}
     with pytest.raises(ValueError):
         validate_schema(schema)
+
+
+async def test_explicit_submission_and_editing_requires_resubmission(app):
+    s, case, ep = app
+    a = await complete(s, case, ep)
+    r = s.annotation_get(a["id"], "M1", "reviewer")
+
+    def save(response, submit=False):
+        nonlocal r
+        r = s.annotation_save(
+            a["id"], "M1", "reviewer", response, r["schema_digest"], r["updated_at"], submit=submit
+        )
+        return r
+
+    with pytest.raises(ValueError, match="required_fields"):
+        save({"quality": "2"}, True)
+    assert s.listing("annotations") == []
+    answers = {"sufficiency": "full", "quality": "5"}
+    assert save(answers)["status"] == "draft"
+    assert r["submitted_at"] is None
+    assert save(answers, True)["status"] == "submitted"
+    submitted_at = r["submitted_at"]
+    assert save(answers)["submitted_at"] == submitted_at
+    assert r["status"] == "submitted"
+    assert save({**answers, "comment": "Updated"})["status"] == "draft"
+    assert r["submitted_at"] is None
+    assert save(r["response"], True)["status"] == "submitted"
+    stale = r["updated_at"]
+    save({**answers, "quality": "2"})
+    with pytest.raises(ValueError, match="required_fields"):
+        save(r["response"], True)
+    with pytest.raises(ValueError, match="changed_elsewhere"):
+        s.annotation_save(
+            a["id"], "M1", "reviewer", answers, r["schema_digest"], stale, submit=True
+        )
+    assert s.annotation_statuses(a["id"], "reviewer")["M1"] == "draft"
+
+
+async def test_legacy_annotation_migration_is_lossless_and_idempotent(app):
+    s, case, ep = app
+    a = await complete(s, case, ep)
+    r = s.annotation_get(a["id"], "M1", "reviewer")
+    r = s.annotation_save(
+        a["id"], "M1", "reviewer", {"quality": "5", "sufficiency": "full"}, r["schema_digest"]
+    )
+    r.pop("lifecycle_version")
+    r.pop("submitted_at")
+    r["status"] = "complete"
+    with s.db() as db:
+        s.put("annotations", r, db)
+    assert s.annotation_statuses(a["id"], "reviewer")["M1"] == "draft"
+    migrated = s.annotation_get(a["id"], "M1", "reviewer")
+    assert migrated["legacy_status"] == "complete"
+    assert migrated["submitted_at"] is None
+    for key in r.keys() - {"status"}:
+        assert migrated[key] == r[key]
+    assert ApplicationService(s.root).annotation_get(a["id"], "M1", "reviewer") == migrated
+
+
+async def test_submission_with_no_visible_required_fields(app):
+    s, case, ep = app
+    a = await complete(s, case, ep)
+    config = configuration()
+    config["schemas"][0]["fields"] = [{"id": "comment", "label": "Comment", "type": "textarea"}]
+    s.update_settings({"annotation_configuration": config})
+    record = s.annotation_get(a["id"], "M1", "reviewer")
+    saved = s.annotation_save(a["id"], "M1", "reviewer", {}, record["schema_digest"], submit=True)
+    assert saved["status"] == "submitted" and saved["submitted_at"]
+    assert saved["response"] == {}

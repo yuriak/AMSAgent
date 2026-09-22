@@ -1,7 +1,7 @@
 # Application management frontend
 
 React/TypeScript/Vite Application UI. Management routes: Overview, Cases, Analyses,
-Settings. `#/analyses/<id>` opens the shared Review / Annotate / Diagnostics page.
+Settings. `#/analyses/<id>` opens the shared Review (with per-task annotation) / Diagnostics page.
 Both engines use one complete report renderer and the same source drawer.
 
 ## Develop and build

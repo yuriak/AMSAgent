@@ -280,3 +280,477 @@ pre {
 .save-alert button {
   margin-left: 12px;
 }
+/* Review workspace: adapted from the established annotation/trajectory viewers. */
+.detail-shell {
+  padding: 14px 20px;
+  gap: 8px;
+  background: #f2f5f4;
+}
+.review-header h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.review-header small {
+  color: #63756e;
+}
+.review-controls {
+  padding: 4px 0;
+}
+.annotator-controls {
+  font-size: 12px;
+  align-items: center;
+}
+.annotator-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.annotator-controls input {
+  width: 170px;
+  padding: 5px 8px;
+}
+.annotator-controls button {
+  padding: 5px 9px;
+}
+.task-nav button {
+  position: relative;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 45px;
+  background: white;
+  color: #42584e;
+  border: 1px solid #cfdad5;
+  border-bottom: 3px solid #cfdad5;
+}
+.task-nav button[aria-pressed="true"] {
+  background: #e4f3ea;
+  color: #185739;
+  border-bottom-color: #24854f;
+}
+.task-nav button.annotating-task {
+  border: 2px solid #b83740;
+  border-bottom-width: 3px;
+}
+.task-nav button.annotating-task[aria-pressed="true"] {
+  border-bottom-color: #24854f;
+}
+.task-progress {
+  font-size: 13px;
+}
+.task-nav .submitted .task-progress {
+  color: #236a47;
+  font-weight: 800;
+}
+.task-nav .draft .task-progress {
+  color: #9a6815;
+}
+.annotation-marker {
+  color: #b83740;
+}
+.task-legend {
+  display: flex;
+  gap: 16px;
+  color: #5f6e68;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.review-layout {
+  position: relative;
+  gap: 0;
+}
+.width-splitter {
+  cursor: col-resize;
+  margin: 0 2px;
+}
+.context-pane {
+  padding: 18px 22px;
+}
+.context-pane > h2,
+.report-pane > h2 {
+  font-size: 16px;
+  color: #244a3b;
+  margin: 0 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e0e8e3;
+}
+.report-frame {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border: 1px solid #dce6e2;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.report-pane {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  padding: 18px 22px;
+}
+.report-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid #dce6e2;
+  background: #f8faf9;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.report-navigation button {
+  padding: 5px 9px;
+}
+.return-annotation {
+  color: #a0323d;
+}
+.task-section {
+  border: 1px solid #e3e9e5;
+  padding: 18px;
+  margin-bottom: 16px;
+  background: white;
+}
+.task-section h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.task-section.active-task {
+  border-color: #7cb597;
+  box-shadow: inset 3px 0 #2e8c58;
+  background: #fbfdfb;
+}
+.task-section:focus-visible {
+  outline: 2px solid #2e8c58;
+  outline-offset: 2px;
+}
+.annotate-task {
+  padding: 4px 10px;
+  font-size: 12px;
+  margin-top: 10px;
+  color: #8e3039;
+}
+.annotation-form {
+  background: #fffaf8;
+  border: 1px solid #e4cbc6;
+  border-radius: 6px;
+  margin-top: 12px;
+  padding: 16px;
+  font-size: 13px;
+}
+.annotation-form h4 {
+  margin: 0 0 8px;
+}
+.annotation-form .annotation-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.annotation-form fieldset {
+  min-width: 0;
+}
+.annotation-form label.choice {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 8px;
+  width: auto;
+  margin: 7px 0;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.annotation-form .choice input {
+  display: inline-block;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  min-width: 0;
+  margin: 3px 0 0;
+  padding: 0;
+  accent-color: #a4424a;
+}
+.annotation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.annotation-actions button {
+  font-size: 12px;
+}
+.annotation-actions .submit-annotation {
+  background: #246445;
+  color: white;
+  border-color: #246445;
+}
+.evidence-drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--evidence-width, 45%);
+  min-width: 280px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  background: white;
+  border: 1px solid #bdcec5;
+  border-radius: 8px;
+  box-shadow: 8px 0 24px #173b3329;
+  overflow: hidden;
+}
+.evidence-header {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #dce6e2;
+  background: #f3f8f5;
+}
+.evidence-header h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.evidence-body {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 14px;
+}
+.source-tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.source-tabs button {
+  padding: 5px 8px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.source-tabs button[aria-pressed="true"] {
+  background: #e0efe7;
+  border-color: #418263;
+}
+.source-toolbar {
+  gap: 10px;
+}
+.source-toolbar label {
+  font-size: 12px;
+}
+.source-toolbar input {
+  max-width: 190px;
+}
+.source-table {
+  max-height: 55vh;
+}
+.evidence-body .markdown {
+  font-size: 13px;
+}
+.diagnostics-pane {
+  padding: 16px;
+  background: #f5f7f8;
+}
+.diagnostic-card {
+  padding: 14px;
+  margin: 10px 0;
+  background: white;
+  border: 1px solid #dae2e7;
+  border-radius: 7px;
+}
+.diagnostic-card h3 {
+  font-size: 14px;
+  margin: 0 0 10px;
+  color: #24485c;
+}
+.diagnostic-card h4 {
+  font-size: 12px;
+  color: #536973;
+  margin: 10px 0 6px;
+}
+.diagnostic-facts {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.diagnostic-facts div {
+  min-width: 95px;
+  max-width: 100%;
+}
+.diagnostic-facts dt {
+  color: #687b85;
+  text-transform: capitalize;
+  font-size: 11px;
+}
+.diagnostic-facts dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.diagnostic-code,
+.diagnostic-long pre {
+  max-height: 420px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  line-height: 1.55;
+  border: 1px solid #e1e7ea;
+}
+.diagnostic-content {
+  margin: 10px 0;
+}
+.diagnostic-content .markdown {
+  font-size: 13px;
+}
+.diagnostic-long {
+  padding: 8px 0;
+}
+.diagnostic-long > .markdown {
+  max-height: 420px;
+  overflow: auto;
+}
+.diagnostic-long summary {
+  font-size: 12px;
+  cursor: pointer;
+  color: #355d72;
+}
+.diagnostic-raw {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #71818a;
+}
+.diagnostic-raw pre {
+  max-height: 300px;
+  overflow: auto;
+}
+.trace-controls {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.trace-controls nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.trace-controls button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.trace-controls button[aria-pressed="true"] {
+  background: #31556b;
+  color: white;
+}
+.trace-controls label {
+  font-size: 12px;
+  margin: 0;
+}
+.trace-event.has-error {
+  border-left: 3px solid #c74c4c;
+}
+.error-badge,
+.event-badge {
+  border-radius: 4px;
+  padding: 3px 6px;
+  background: #edf2f5;
+  font-size: 11px;
+}
+.error-badge {
+  background: #fce8e8;
+  color: #9c3030;
+}
+.trajectory-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.trajectory-links button {
+  font-size: 11px;
+  padding: 3px 6px;
+}
+.knowledge-hit {
+  border-top: 1px solid #e2e5ec;
+  padding-top: 8px;
+}
+@media (max-width: 750px) {
+  .review-layout {
+    display: block;
+  }
+  .width-splitter {
+    display: none;
+  }
+  .evidence-drawer {
+    position: fixed;
+    top: 15vh;
+    bottom: 8vh;
+    left: 10px;
+    width: min(85vw, 480px);
+  }
+  .report-frame {
+    height: 70vh;
+  }
+  .with-diagnostics .report-frame {
+    height: auto;
+  }
+  .task-legend {
+    gap: 8px;
+  }
+  .annotator-controls {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 950px) {
+  .task-nav {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .task-nav button {
+    min-width: 0;
+    justify-content: center;
+    padding: 5px 3px;
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+.detail-shell .annotator-controls label {
+  white-space: nowrap;
+}
+.detail-shell .annotator-controls input {
+  width: 170px;
+  margin: 0;
+}
+.agent-metrics {
+  max-height: 190px;
+  overflow: auto;
+}
+.agent-metrics table {
+  min-width: 0;
+  font-size: 11px;
+  width: 100%;
+}
+.agent-metrics th {
+  position: sticky;
+  top: 0;
+  background: #f3f6f8;
+}
+.agent-metrics td,
+.agent-metrics th {
+  padding: 5px 8px;
+}
+.report-navigation {
+  margin-top: 0;
+}
+/* Evidence is a review overlay, independent of the management sidebar's aside defaults. */
+.evidence-drawer {
+  color: #203235;
+  height: auto;
+  padding: 0;
+}
+.source-tabs,
+.trace-controls nav {
+  margin: 0;
+}

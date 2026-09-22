@@ -30,7 +30,7 @@ async def agent_run(self, request):
     messages = [
         {'role':'system','content':'Review the clinical record.'},
         {'role':'assistant','content':'Inspecting records.', 'reasoning_content':'Retained provider reasoning.'},
-        {'role':'tool','content':f'Read `{csv}`.'},
+        {'role':'tool','content':f'Read `{csv}`.', 'extra':{'returncode':2}},
         {'role':'assistant','tool_calls':[{'function':{'name':'search_clinical_knowledge','arguments':'{"query":"blood culture"}'}}]},
         {'role':'user','content':'Tool request could not finish.', 'extra':{'interrupt_type':'FormatError'}},
     ]

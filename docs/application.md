@@ -212,7 +212,7 @@ are in `frontend/README.md`.
 
 The Run Analysis dialog exposes only Engine and Endpoint. Case and Analysis
 metadata opens in dialogs. **Open analysis** opens the shared clinical-detail route
-for Review, Annotate and Diagnostics, described below.
+for Review with inline annotation and Diagnostics, described below.
 The source label is separate from Adapter provenance; the latter is read from the
 verified PreparedRun in Case metadata.
 
@@ -304,11 +304,15 @@ These scripts have no Application registry integration or cluster lifecycle logi
 Open **Analyses → Open analysis**. Both engines share the route
 `#/analyses/<analysis-id>` and one complete Clinical Review Report beside the
 Compiled Patient Context. The canonical task navigator selects M1–M6, E1–E10 or
-F1–F8 and scrolls to that section. Scrolling never changes the selected task.
+F1–F8 and scrolls to that section. Section clicks/focus and the Report footer's
+Previous/Next controls update the reading highlight without opening annotation.
+Scrolling alone never changes the highlighted task. Drag the vertical divider,
+or focus it and use left/right arrows, to resize Patient Context and Report.
 Preamble and non-task report content remain in document order. Same-case Analysis
 switching opens another independent report.
 
-**Source Data** lists only the sealed PreparedRun workspace inventory, including
+**Source Data** opens a left-side evidence drawer with directly clickable file tabs.
+It overlays Patient Context while leaving the Report visible. It lists only the sealed PreparedRun workspace inventory, including
 the Data Dictionary. CSVs support bounded pages, cell search, exact local `id`
 lookup and numeric ID ranges; Markdown, text and JSON have a bounded text preview.
 Downloads return the exact verified bytes. An absent/ambiguous ID is unresolved,
@@ -321,38 +325,53 @@ add row highlighting. Unrecognized references remain text. Exact `CK-…` passag
 identifiers resolve against that Analysis's frozen knowledge build. Ordinary
 Review shows passage text and document provenance, without retrieval scores.
 Ambiguous title-only references are not guessed. Snapshot files must remain
-available and unchanged.
+available and unchanged. Knowledge uses the same left drawer with independently
+scrollable passage text. Closing either evidence view preserves the Report position.
 
 ## Native annotation
 
-**Annotate** shows a form immediately after the explicitly selected task's answer.
-All 24 answers remain freely scrollable. Enter a nonempty **Annotator ID** and
-choose **Use annotator ID**. This is a declarative, unauthenticated identity saved
-in browser localStorage, not an account. Responses are stored only in Application
-SQLite. Changing the identity flushes pending edits before loading that person's
-annotations.
+Each task's **Annotate** button opens its inline form immediately after the answer.
+All 24 answers remain freely scrollable. Reading highlight and active annotation
+are independent: another task can be read while one form remains open. Only one
+form may be active; explicitly leave it before activating another.
+
+Enter a nonempty **Annotator ID** and choose **Use annotator ID**. This is a
+declarative, unauthenticated identity saved in browser localStorage, not an account.
+Responses are stored in Application SQLite. Changing the identity flushes pending
+edits and closes the form before loading that person's progress.
 
 The built-in `clinical_review_v1` rubric records source-data sufficiency, overall
-quality (5–1 or unable to assess), problem categories and potential harm when
-quality is 1–3, and an optional comment. Hidden conditional fields are removed.
-Forms save after 700 ms without edits, and before task/mode/Analysis changes.
-Requests are serialized; failed saves keep the current draft and offer **Retry
-save**. Navigation is blocked while a failed draft is unsaved. Browser close/reload
-requests a save and prompts if still pending, but cannot guarantee completion if
-the process or network disappears. Keep the page open until **Saved** appears.
+quality (5–1 or unable to assess), conditional problem categories/potential harm,
+and an optional comment. Hidden conditional fields are removed. Auto-save runs
+after 700 ms without edits and persists a **draft**, even when every required
+answer is filled. Requests are serialized; failed saves preserve the local draft.
 
-Task indicators mean untouched (no answers), partial (required visible answers
-missing) and complete. Partial answers can be saved. Changing a report section
-does not require completing the form. Invalid field types/options are rejected.
-Concurrent edits from another tab return a conflict instead of silently replacing
-newer data; preserve the local draft and reconcile it with the current record.
+- **Cancel:** closes accidental activation without creating an empty record;
+  existing drafts and pending edits are preserved, never silently discarded.
+- **Save and Leave:** flushes pending edits, then closes the form. Drafts remain
+  unsubmitted. Opening and leaving an unchanged submitted response preserves it.
+- **Submit Annotation:** requires all currently visible required fields, stores
+  explicit submission and its timestamp, then closes the form.
 
-Registry version 1 automatically migrates transactionally to version 2. Existing
-five tables remain intact; `annotations` adds a unique index on
-`(analysis_id, task_id, annotator_id)` and a foreign key to Analysis. Each current
-record stores schema ID/version/digest/full snapshot, response and creation/update
-timestamps. There is no deletion or revision-history API. An existing record keeps
-its frozen schema after deployment configuration changes.
+Editing a submitted response makes it a draft when saved; submit again to complete
+it. Failed saves block leaving the form or Analysis but never block reading other
+tasks. Browser close/reload warns while writes are pending; keep the page open
+until **Draft saved** appears. Network/process disappearance cannot guarantee a save.
+Concurrent stale-tab saves/submissions are rejected instead of replacing newer data.
+
+Task navigator states are independent and may overlap: green underline = reading;
+red border/pencil = active annotation; ◐ = draft; ✓ = submitted; dot = untouched.
+
+SQLite registry version 2 retains its six tables. Annotation records have
+`lifecycle_version: 2`, `status` (`untouched`, `draft`, `submitted`) and
+`submitted_at`. Legacy records migrate transactionally on annotation reads/writes:
+answers, frozen rubric, identity and timestamps are preserved; inferred old
+`complete`/`partial` responses become drafts with `legacy_status` retained. No
+submission time is invented. Empty legacy responses remain untouched. Migration
+is idempotent and does not alter Cases, Analyses or report artifacts.
+
+Each record remains unique on `(analysis_id, task_id, annotator_id)` and keeps its
+frozen schema after deployment changes. There is no deletion or revision-history API.
 
 ### Deployment rubric configuration
 
@@ -389,7 +408,10 @@ LLM diagnostics load only the selected task: preliminary attempts/assessment,
 retrieval queries/results/filter decisions, final attempts/answer, model calls,
 usage, latency and finish reasons when retained. Agent diagnostics retain the
 case-level chronology, with All/Model/Tool/Search/Error/Prompt filters, text search
-and expandable event details. Source links reuse the drawer. **Provider-returned
+and readable event cards. Nonzero tool return codes appear in both Tool and Error
+filters. Metadata, command/input, output and assistant content are shown directly;
+only long content defaults to collapsed. LLM uses named staged sections; raw JSON
+is an optional fallback. Source links reuse the drawer. **Provider-returned
 reasoning** is diagnostic material, available only in this mode.
 
 Attempt identity and sealed metadata are checked; runtime traces are explicitly
@@ -410,7 +432,7 @@ All operations use JSON POST `/operations/<name>` and `identifier` (Analysis ID)
 | `knowledge_passage` | `passage_id` |
 | `annotation_get` | `task_id`, `annotator_id` |
 | `annotation_statuses` | `annotator_id` |
-| `annotation_save` | `task_id`, `annotator_id`, `schema_digest`, `response`, `expected_updated_at` |
+| `annotation_save` | `task_id`, `annotator_id`, `schema_digest`, `response`, `expected_updated_at`, optional `submit` (default false) |
 | `diagnostics_index` | None |
 | `diagnostics_trace` | `attempt`, and `task_id` for LLM |
 

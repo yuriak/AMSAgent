@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { caseLabel, operation } from "../api";
 import { Badge, date } from "../components";
 import { Markdown } from "./Markdown";
@@ -14,6 +14,9 @@ export function AnalysisDetail({ id }: { id: string }) {
   );
   const [identity, setIdentity] = useState(annotator);
   const [split, setSplit] = useState(55);
+  const [width, setWidth] = useState(38);
+  const layout = useRef<HTMLDivElement>(null);
+  const [annotating, setAnnotating] = useState<string>();
   const right = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<ReviewData>();
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
@@ -23,9 +26,9 @@ export function AnalysisDetail({ id }: { id: string }) {
   const [knowledge, setKnowledge] = useState<string>();
   const annotation = useAnnotation(
     id,
-    active,
+    annotating || "M1",
     annotator,
-    mode === "Annotate" && !!data?.reviewable,
+    !!annotating && !!data?.reviewable,
   );
   useEffect(() => {
     let ignore = false;
@@ -48,8 +51,7 @@ export function AnalysisDetail({ id }: { id: string }) {
       ignore = true;
     };
   }, [id]);
-  async function select(task: string) {
-    if (!(await annotation.flush())) return;
+  function select(task: string) {
     setActive(task);
     document
       .getElementById(`task-${task}`)
@@ -68,7 +70,24 @@ export function AnalysisDetail({ id }: { id: string }) {
         <p>Loading analysis…</p>
       </main>
     );
-  const evidence = { files, onSource: setSource, onKnowledge: setKnowledge };
+  const evidence = {
+    files,
+    onSource: (target: SourceTarget) => {
+      setKnowledge(undefined);
+      setSource(target);
+    },
+    onKnowledge: (passage: string) => {
+      setSource(undefined);
+      setKnowledge(passage);
+    },
+  };
+  const taskIndex = data.tasks.findIndex((t) => t.id === active);
+  async function leave() {
+    if (await annotation.flush()) setAnnotating(undefined);
+  }
+  async function submit() {
+    if (await annotation.submit()) setAnnotating(undefined);
+  }
   return (
     <div className="detail-shell">
       <header className="review-header">
@@ -99,11 +118,10 @@ export function AnalysisDetail({ id }: { id: string }) {
         </label>
       </header>
       <div className="review-controls">
-        {["Review", "Annotate", "Diagnostics"].map((m) => (
+        {["Review", "Diagnostics"].map((m) => (
           <button
             key={m}
             aria-pressed={mode === m}
-            disabled={m === "Annotate" && !data.reviewable}
             onClick={async () => {
               if (await annotation.flush()) setMode(m);
             }}
@@ -111,26 +129,29 @@ export function AnalysisDetail({ id }: { id: string }) {
             {m}
           </button>
         ))}
-        <button onClick={() => setSource({ path: files[0]?.path || "" })}>
+        <button
+          onClick={() => evidence.onSource({ path: files[0]?.path || "" })}
+        >
           Source Data
         </button>
       </div>
-      {mode === "Annotate" && annotation.state.startsWith("Save failed") && (
+      {annotating && annotation.state.startsWith("Save failed") && (
         <div role="alert" className="save-alert">
-          Annotation could not be saved. Your pending changes remain on {active}
-          .{" "}
+          Annotation could not be saved. Your pending changes remain on{" "}
+          {annotating}.{" "}
           <button onClick={() => void annotation.flush()}>
             Retry pending save
           </button>
         </div>
       )}
-      {mode === "Annotate" && (
+      {data.reviewable && (
         <form
           className="annotator-controls"
           onSubmit={async (e) => {
             e.preventDefault();
             const name = identity.trim();
-            if (name && (await annotation.flush())) {
+            if (name && !annotation.submitting && (await annotation.flush())) {
+              setAnnotating(undefined);
               localStorage.setItem("amsagent.annotator", name);
               setAnnotator(name);
             }
@@ -157,26 +178,88 @@ export function AnalysisDetail({ id }: { id: string }) {
         {data.tasks.map((t) => (
           <button
             key={t.id}
-            className={
-              mode === "Annotate" ? annotation.statuses[t.id] : undefined
-            }
-            title={
-              mode === "Annotate"
-                ? `${t.id}: ${annotation.statuses[t.id] || "untouched"}`
-                : t.id
-            }
+            className={`${annotation.statuses[t.id] || "untouched"} ${annotating === t.id ? "annotating-task" : ""}`}
+            aria-label={t.id}
+            title={`${t.id}: ${annotation.statuses[t.id] || "untouched"}${annotating === t.id ? " · Annotating" : ""}${active === t.id ? " · Reading" : ""}`}
             aria-pressed={active === t.id}
             onClick={() => select(t.id)}
           >
             {t.id}
+            <span aria-hidden="true" className="task-progress">
+              {annotation.statuses[t.id] === "submitted"
+                ? "✓"
+                : annotation.statuses[t.id] === "draft"
+                  ? "◐"
+                  : "·"}
+            </span>
+            {annotating === t.id && (
+              <span className="annotation-marker" aria-hidden="true">
+                ✎
+              </span>
+            )}
           </button>
         ))}
       </nav>
-      <div className="review-layout">
+      <div className="task-legend">
+        <span>Green underline: reading</span>
+        <span>Red border / ✎: annotating</span>
+        <span>◐ Draft</span>
+        <span>✓ Submitted</span>
+        <span>· Untouched</span>
+      </div>
+      <div
+        ref={layout}
+        className="review-layout"
+        style={
+          {
+            gridTemplateColumns: `minmax(220px, ${width}fr) 10px minmax(300px, ${100 - width}fr)`,
+            "--evidence-width": `${width}%`,
+          } as CSSProperties
+        }
+      >
         <section className="context-pane">
           <h2>Patient Context</h2>
           <Markdown text={data.context} />
         </section>
+        <div
+          className="splitter width-splitter"
+          role="separator"
+          aria-label="Patient Context and Report width"
+          aria-orientation="vertical"
+          tabIndex={0}
+          aria-valuemin={25}
+          aria-valuemax={65}
+          aria-valuenow={width}
+          onKeyDown={(e) => {
+            if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+              e.preventDefault();
+              setWidth((w) =>
+                Math.max(
+                  25,
+                  Math.min(65, w + (e.key === "ArrowLeft" ? -5 : 5)),
+                ),
+              );
+            }
+          }}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (
+              e.currentTarget.hasPointerCapture(e.pointerId) &&
+              layout.current
+            ) {
+              const r = layout.current.getBoundingClientRect();
+              setWidth(
+                Math.max(
+                  25,
+                  Math.min(65, (100 * (e.clientX - r.left)) / r.width),
+                ),
+              );
+            }
+          }}
+          onPointerUp={(e) =>
+            e.currentTarget.releasePointerCapture(e.pointerId)
+          }
+        />
         <div
           ref={right}
           className={`review-right ${mode === "Diagnostics" ? "with-diagnostics" : ""}`}
@@ -188,29 +271,48 @@ export function AnalysisDetail({ id }: { id: string }) {
               : undefined
           }
         >
-          <section
-            className="report-pane"
-            aria-label="Complete Clinical Review Report"
-          >
-            <h2>Clinical Review Report</h2>
-            {!data.reviewable ? (
-              <p>No completed, structurally valid report is available.</p>
-            ) : (
-              data.report?.blocks.map((b, i) =>
-                b.kind === "task" ? (
-                  <section
-                    key={b.task_id}
-                    id={`task-${b.task_id}`}
-                    className={`task-section ${active === b.task_id ? "active-task" : ""}`}
-                  >
-                    <h3>
-                      {b.task_id} —{" "}
-                      {data.tasks.find((t) => t.id === b.task_id)?.question}
-                    </h3>
-                    <Markdown text={b.markdown} {...evidence} />
-                    {mode === "Annotate" &&
-                      active === b.task_id &&
-                      annotator && (
+          <div className="report-frame">
+            <section
+              className="report-pane"
+              aria-label="Complete Clinical Review Report"
+            >
+              <h2>Clinical Review Report</h2>
+              {!data.reviewable ? (
+                <p>No completed, structurally valid report is available.</p>
+              ) : (
+                data.report?.blocks.map((b, i) =>
+                  b.kind === "task" ? (
+                    <section
+                      key={b.task_id}
+                      id={`task-${b.task_id}`}
+                      className={`task-section ${active === b.task_id ? "active-task" : ""}`}
+                      tabIndex={0}
+                      onClick={() => setActive(b.task_id!)}
+                      onFocus={() => setActive(b.task_id!)}
+                    >
+                      <h3>
+                        {b.task_id} —{" "}
+                        {data.tasks.find((t) => t.id === b.task_id)?.question}
+                      </h3>
+                      <Markdown text={b.markdown} {...evidence} />
+                      <button
+                        aria-label={`Annotate ${b.task_id}`}
+                        className="annotate-task"
+                        disabled={
+                          !annotator || !!annotating || annotation.submitting
+                        }
+                        title={
+                          annotating
+                            ? `Leave or submit ${annotating} before starting another annotation`
+                            : !annotator
+                              ? "Enter your Annotator ID first"
+                              : "Start annotation"
+                        }
+                        onClick={() => setAnnotating(b.task_id)}
+                      >
+                        Annotate
+                      </button>
+                      {annotating === b.task_id && annotator && (
                         <AnnotationForm
                           record={
                             annotation.record?.task_id === b.task_id
@@ -220,15 +322,48 @@ export function AnalysisDetail({ id }: { id: string }) {
                           state={annotation.state}
                           update={annotation.update}
                           retry={() => void annotation.flush()}
+                          leave={() => void leave()}
+                          submit={() => void submit()}
+                          busy={annotation.submitting}
                         />
                       )}
-                  </section>
-                ) : (
-                  <Markdown key={i} text={b.markdown} {...evidence} />
-                ),
-              )
-            )}
-          </section>
+                    </section>
+                  ) : (
+                    <Markdown key={i} text={b.markdown} {...evidence} />
+                  ),
+                )
+              )}
+            </section>
+            <footer
+              className="report-navigation"
+              aria-label="Report task navigation"
+            >
+              <button
+                disabled={taskIndex <= 0}
+                onClick={() => select(data.tasks[taskIndex - 1].id)}
+              >
+                Previous
+              </button>
+              <span>
+                <strong>{active}</strong> ·{" "}
+                {annotation.statuses[active] || "untouched"}
+              </span>
+              {annotating && (
+                <button
+                  className="return-annotation"
+                  onClick={() => select(annotating)}
+                >
+                  Editing {annotating} ↗
+                </button>
+              )}
+              <button
+                disabled={taskIndex >= data.tasks.length - 1}
+                onClick={() => select(data.tasks[taskIndex + 1].id)}
+              >
+                Next
+              </button>
+            </footer>
+          </div>
           {mode === "Diagnostics" && (
             <>
               <div
@@ -281,24 +416,24 @@ export function AnalysisDetail({ id }: { id: string }) {
             </>
           )}
         </div>
+        {source && (
+          <SourceDrawer
+            key={JSON.stringify(source)}
+            id={id}
+            files={files}
+            target={source}
+            onClose={() => setSource(undefined)}
+          />
+        )}{" "}
+        {knowledge && (
+          <KnowledgeView
+            key={knowledge}
+            id={id}
+            passage={knowledge}
+            onClose={() => setKnowledge(undefined)}
+          />
+        )}
       </div>
-      {source && (
-        <SourceDrawer
-          key={JSON.stringify(source)}
-          id={id}
-          files={files}
-          target={source}
-          onClose={() => setSource(undefined)}
-        />
-      )}{" "}
-      {knowledge && (
-        <KnowledgeView
-          key={knowledge}
-          id={id}
-          passage={knowledge}
-          onClose={() => setKnowledge(undefined)}
-        />
-      )}
     </div>
   );
 }
