@@ -3,7 +3,7 @@
 Clinical Knowledge is external reference material, separate from patient facts.
 A manually built snapshot can be reused by both reasoning engines and many cases.
 It is selected as reasoning configuration, never added to a PreparedRun or Case
-Package. The implementation accepts any curated local UTF-8 Markdown directory.
+Package. The implementation accepts a curated local directory of supported UTF-8 textual sources.
 No knowledge corpus is bundled with the package.
 
 ## Install and build
@@ -39,7 +39,7 @@ hashes and FastEmbed version are recorded and checked against the query backend.
 ```text
 knowledge-build/
   manifest.json
-  documents/          # exact frozen valid Markdown source bytes
+  documents/          # exact frozen valid source bytes (all supported formats)
   passages.jsonl      # source-faithful text and search representation
   index/
     lexical.json      # local BM25 corpus statistics
@@ -47,8 +47,10 @@ knowledge-build/
     passage_ids.json  # ordered row-to-passage mapping for both indexes
 ```
 
-The completion manifest records schema version, timestamp, source digests and
-optional front matter, passage count, segmentation configuration, embedding
+New builds remain schema 2; existing schema 1/2 snapshots load without requiring
+handler metadata. The completion manifest records schema version, timestamp, source digests and
+optional front matter, source format/handler version and ingestion diagnostics,
+passage count, segmentation configuration, embedding
 identity/assets, lexical and RRF settings, and artifact checksums. Its content
 identity excludes the timestamp so equivalent deterministic rebuilds have the
 same identity. Loading verifies completed artifact integrity, not freshness of the
@@ -59,6 +61,65 @@ placeholders such as `__CONTENT_PLACEHOLDER__` are skipped with warnings. Zero v
 documents fails the build. This is simple document validation, not a clinical
 quality assessment. Source directories must be curated; arbitrary document prose
 is never automatically rewritten as clinical guidance.
+
+## Supported source formats
+
+Extension dispatch uses a small source-handler registry:
+
+| Strategy | Extensions |
+|---|---|
+| Markdown | `.md`, `.markdown` |
+| Delimited table | `.csv`, `.tsv` |
+| Plain text | `.txt`, `.text`, `.rst`, `.yaml`, `.yml`, `.toml`, `.json` |
+
+Extensions are case-insensitive. Sources decode as UTF-8/UTF-8-SIG, while frozen
+`documents/` retain the exact original bytes, including a BOM and line endings.
+Unsupported extensions (including PDF, DOCX, XLSX, HTML and XML) are skipped with
+warnings and manifest diagnostics. There is no content sniffing or office/binary
+conversion. Curate the source directory before building: supported files in
+subdirectories, including editor checkpoint directories, are also sources.
+
+CSV/TSV use standard-library CSV quoting/escaping and logical records, including
+quoted multiline cells. The first record must contain nonempty column names,
+unique after trimming surrounding whitespace for validation; original header text
+and column order remain unchanged. A header-only table, malformed quoting or any
+record with the wrong number of cells rejects the whole document, with no partial
+row ingestion. Empty physical lines after the header are ignored and counted;
+explicit empty cells remain empty values. Standard-library CSV parser limits apply.
+
+Each ordinary record becomes one passage, rendered mechanically as ordered
+`field: value` lines (`field:` for an empty value). Numbers, booleans, units and
+cell text are not interpreted or normalized. For example:
+
+```text
+item: alpha
+value: 01.00
+comment:
+```
+
+Table identities hash the document identity plus the exact ordered header/value
+record, without source row numbers or whitespace normalization. Inserting an
+unrelated record leaves other IDs stable. Identical logical records share retrieval
+identity, even when their CSV quoting differs. Source duplicates remain in the
+frozen file; only retrieval passages deduplicate. Per-document diagnostics record
+raw record count, unique records/passages, blank lines and oversized rows.
+
+Only a record that individually exceeds the token budget is split. The fallback
+prefers paragraph/line/word boundaries, then character boundaries, retaining every
+character of its rendered text. Fragment IDs include the complete record identity
+and deterministic fragment position/content. The budget includes the filename
+prefix; an oversized title or a character that cannot fit rejects the document.
+Normal rows are never packed together or split by whole-table chunking.
+
+Plain-text handlers preserve decoded source text with the same lossless bounded
+splitting strategy, empty section paths and filename titles. YAML/TOML/JSON are
+not parsed or reconstructed; Markdown-like headings/front matter remain literal
+text. Empty/explicit-placeholder documents and invalid UTF-8 are rejected.
+
+To add another generic format, extend `knowledge.sources.SOURCE_HANDLERS` with a
+`SourceHandler` returning metadata, passages and diagnostics; reuse a handler for
+additional extensions where its semantics apply. No filename-specific clinical
+parser or ranking behavior is involved.
 
 ## Segmentation and passage IDs
 
@@ -72,7 +133,7 @@ embedding tokenizer without truncation. Embedding rejects inputs exceeding its
 supported budget rather than silently truncating them.
 
 Passages record document title/version/date/URL when supplied, document path,
-heading path and exact text. `DOC-...` and `CK-...` identifiers are stable opaque
+heading path and exact text. For Markdown, `DOC-...` and `CK-...` identifiers are stable opaque
 reference labels derived from document path, section context and normalized text.
 They are citation identifiers, not execution IDs. Unchanged sections retain their
 identifiers when unrelated sections change. Renaming a source path changes its

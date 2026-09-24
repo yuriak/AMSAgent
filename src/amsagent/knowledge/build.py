@@ -19,8 +19,9 @@ from ..preparation import (
 )
 from .contracts import Passage
 from .eligibility import EligibilityConfig
-from .ingestion import SegmentationConfig, passages_for, read_document
+from .ingestion import SegmentationConfig
 from .lexical import build_lexical
+from .sources import SOURCE_HANDLERS
 
 SCHEMA = 2
 
@@ -98,17 +99,23 @@ def build_knowledge(source, output, backend, *, segmentation=None, eligibility=N
     frozen = {}
     skipped = []
     for path in sorted(source.rglob("*")):
-        if path.suffix.casefold() != ".md":
+        if path.is_dir():
             continue
         relative = path.relative_to(source).as_posix()
+        handler = SOURCE_HANDLERS.get(path.suffix.casefold())
+        if handler is None:
+            reason = "Unsupported source extension"
+            skipped.append({"path": relative, "reason": reason})
+            warnings.warn(f"Skipping {relative}: {reason}", UserWarning, stacklevel=2)
+            continue
         # Refuse symlinks in any path component, including linked source directories.
         artifact_path(source, relative)
         try:
             raw = path.read_bytes()
-            metadata, body = read_document(raw)
-            extracted = passages_for(
-                relative, metadata, body, config=config, count_tokens=backend.count_tokens
+            ingested = handler.ingest(
+                relative, raw, config=config, count_tokens=backend.count_tokens
             )
+            metadata, extracted = ingested.metadata, ingested.passages
             if not extracted:
                 raise ValueError("No passages")
         except (UnicodeError, ValueError, yaml.YAMLError) as exc:
@@ -124,6 +131,10 @@ def build_knowledge(source, output, backend, *, segmentation=None, eligibility=N
                 "sha256": digest_bytes(raw),
                 "document_id": extracted[0].document_id,
                 "metadata": json.loads(json.dumps(metadata, default=str)),
+                "source_format": path.suffix.casefold().lstrip("."),
+                "handler": {"name": handler.name, "version": handler.version},
+                "ingestion": ingested.diagnostics,
+                "passage_count": len({p.passage_id for p in extracted}),
             }
         )
     if not passages:
