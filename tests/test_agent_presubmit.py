@@ -75,3 +75,25 @@ def test_instruction_change_is_part_of_identity_without_new_tools():
         limits.context_soft_limit_tokens,
         limits.context_finalization_steps,
     ) == (40, 120, 7200, 196608, 2)
+
+
+def test_preserves_evidence_and_all_sections_without_quotas():
+    text = instructions()
+    for obligation in (
+        "Do not remove a relevant supporting citation merely to reduce citation risk",
+        "Preserve an appropriate exact CK citation",
+        "narrow or rewrite a compound claim",
+        "duplicates that add no distinct support",
+        "already contains another citation",
+        "do not search to inflate citation count or meet a citation quota",
+        "do not repeat searches when existing evidence is adequate",
+        "perform a focused verification search as needed",
+        "concise but clinically sufficient",
+        "material evidence, conditions and next actions",
+        "do not delete clinically useful reasoning merely to shorten",
+        "all 24 required task sections exactly once",
+        "M1–M6, E1–E10 and F1–F8",
+    ):
+        assert obligation in text
+    assert "minimum conclusion" not in text
+    assert "F5" in text
