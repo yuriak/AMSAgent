@@ -19,6 +19,7 @@ export type ReviewData = {
     created_at: string;
   }[];
   reviewable: boolean;
+  review_status?: { code: string; message: string };
   report: { blocks: Block[]; valid: boolean } | null;
 };
 export type WorkspaceFile = {

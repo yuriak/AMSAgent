@@ -99,7 +99,7 @@ class Management:
             "case_id": a["case_id"],
             "endpoint_id": a["endpoint_id"],
             "engine": config["engine"],
-            "endpoint_name": endpoint["name"],
+            "endpoint_name": self.get("endpoints", a["endpoint_id"])["name"],
             "model": endpoint["profile"]["model"],
             "created_at": a["created_at"],
             "status": active["state"] if active else (latest["state"] if latest else a["status"]),

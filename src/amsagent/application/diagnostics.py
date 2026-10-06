@@ -82,7 +82,7 @@ def sanitize(value, secrets=()):
         )
         # Host filesystem paths are not browser navigation targets.
         return re.sub(
-            r"(?<!\w)/(?:home|data|tmp|var|etc|opt|mnt|workspace)/[^\s\"'<>]*",
+            r"(?<!\w)/(?:home|data|tmp|var|etc|opt|mnt|workspace|scratch|fs[0-9]+)/[^\s\"'<>]*",
             "[local path]",
             value,
         )
@@ -156,6 +156,27 @@ class Diagnostics:
             "integrity": "Attempt metadata verified; runtime trace files are unsealed.",
         }
 
+    def _execution_history(self, identifier):
+        current = self.verified_analysis(identifier)
+        history = current.get("previous_analysis_ids", [])
+        if len(set(history)) != len(history) or identifier in history:
+            raise ValueError("invalid_execution_history")
+        for previous in history:
+            record, _, _, _ = self._diagnostic_inputs(previous)
+            if record["status"] not in {"failed", "cancelled", "lost"}:
+                raise ValueError("invalid_execution_history")
+            a, b = current["configuration"], record["configuration"]
+            if (
+                record["case_id"] != current["case_id"]
+                or any(
+                    a.get(k) != b.get(k)
+                    for k in ("prepared_id", "engine", "engine_options", "task_digest", "knowledge")
+                )
+                or a["endpoint"]["profile"] != b["endpoint"]["profile"]
+            ):
+                raise ValueError("invalid_execution_history")
+        return history
+
     def diagnostics_index(self, identifier):
         analysis, root, run, secrets = self._diagnostic_inputs(identifier)
         attempts = []
@@ -175,6 +196,10 @@ class Diagnostics:
             "analysis_id": identifier,
             "engine": analysis["configuration"]["engine"],
             "attempts": attempts,
+            "previous_analyses": [
+                {"id": previous, "status": self.get("analyses", previous)["status"]}
+                for previous in self._execution_history(identifier)
+            ],
         }
 
     def diagnostics_trace(self, identifier, attempt, task_id=None):

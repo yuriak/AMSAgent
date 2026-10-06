@@ -36,7 +36,9 @@ export function AnalysisDetail({ id }: { id: string }) {
     setError("");
     Promise.all([
       operation<ReviewData>("review_payload", { identifier: id }),
-      operation<WorkspaceFile[]>("workspace_inventory", { identifier: id }),
+      operation<WorkspaceFile[]>("workspace_inventory", {
+        identifier: id,
+      }).catch(() => []),
     ])
       .then(([d, f]) => {
         if (!ignore) {
@@ -134,6 +136,8 @@ export function AnalysisDetail({ id }: { id: string }) {
           </button>
         ))}
         <button
+          disabled={!files.length}
+          title={!files.length ? "Source Data is unavailable." : undefined}
           onClick={() => evidence.onSource({ path: files[0]?.path || "" })}
         >
           Source Data
@@ -282,7 +286,10 @@ export function AnalysisDetail({ id }: { id: string }) {
             >
               <h2>Clinical Review Report</h2>
               {!data.reviewable ? (
-                <p>No completed, structurally valid report is available.</p>
+                <p role="status">
+                  {data.review_status?.message ??
+                    "No completed, structurally valid report is available."}
+                </p>
               ) : (
                 data.report?.blocks.map((b, i) =>
                   b.kind === "task" ? (
@@ -292,7 +299,10 @@ export function AnalysisDetail({ id }: { id: string }) {
                       className={`task-section ${active === b.task_id ? "active-task" : ""}`}
                       tabIndex={0}
                       onClick={() => setActive(b.task_id!)}
-                      onFocus={() => setActive(b.task_id!)}
+                      onFocus={(event) => {
+                        if (event.target === event.currentTarget)
+                          setActive(b.task_id!);
+                      }}
                     >
                       <h3>
                         {b.task_id} —{" "}

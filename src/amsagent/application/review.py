@@ -5,10 +5,11 @@ import io
 import mimetypes
 from dataclasses import asdict
 
-from ..execution import RunExecutor
+from ..execution import InputIntegrityError, RunExecutor
 from ..preparation import PreparedRun, artifact_path, digest_bytes, relative_path
 from ..reports import validate_report
 from ..tasks import load_task_package
+from .paths import DeploymentPathError
 
 
 class Review:
@@ -30,18 +31,18 @@ class Review:
         report = attempts[-1].output.report
         validation = validate_report(report, tasks)
         if not validation.valid:
-            raise ValueError("report_not_available")
+            raise ValueError("report_structurally_invalid")
         return report, validation, tasks
 
     def review_payload(self, identifier):
-        analysis, prepared = self.review_inputs(identifier)
+        analysis = self.get("analyses", identifier)
         metadata = self.analysis_management(identifier)
         metadata.pop("run_path", None)
         case = self.get("cases", analysis["case_id"])
         result = {
             "analysis": metadata,
             "case": {k: case[k] for k in ("id", "source", "locator", "review_time")},
-            "context": prepared.context.read(prepared.root),
+            "context": "",
             "tasks": [{"id": t.id, "question": t.question} for t in load_task_package().tasks],
             "related": [
                 {
@@ -58,8 +59,35 @@ class Review:
             "report": None,
         }
         try:
+            _, prepared = self.review_inputs(identifier)
+            result["context"] = prepared.context.read(prepared.root)
             report, validation, _tasks = self.review_report(identifier)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            if isinstance(exc, DeploymentPathError):
+                code, message = (
+                    "resource_unavailable",
+                    "A required resource is unavailable. Check deployment configuration.",
+                )
+            elif isinstance(exc, FileNotFoundError):
+                code, message = (
+                    "report_unavailable",
+                    "Required report or input files are unavailable.",
+                )
+            elif str(exc) == "report_not_available":
+                code, message = "report_unavailable", "No completed report is available."
+            elif str(exc) == "report_structurally_invalid" or (
+                isinstance(exc, InputIntegrityError) and str(exc) == "Report validation changed"
+            ):
+                code, message = (
+                    "invalid_report",
+                    "The report does not satisfy the current report structure.",
+                )
+            else:
+                code, message = (
+                    "integrity_failure",
+                    "Report or input identity could not be verified.",
+                )
+            result["review_status"] = {"code": code, "message": message}
             return result
         lines = report.markdown.splitlines(keepends=True)
         blocks, cursor = [], 0
@@ -80,6 +108,7 @@ class Review:
             blocks.append({"kind": "markdown", "markdown": "".join(lines[cursor:])})
         result.update(
             reviewable=True,
+            review_status={"code": "ready", "message": "Report is ready for review."},
             report={
                 "blocks": blocks,
                 "valid": True,

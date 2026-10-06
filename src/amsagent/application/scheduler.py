@@ -209,7 +209,7 @@ class Scheduler:
             if not launch:
                 return
             jobs = service.listing("jobs")
-            analyses = {a["id"]: a for a in service.listing("analyses")}
+            analyses = {a["id"]: a for a in service.listing("analyses", include_history=True)}
             active = [j for j in jobs if j["state"] == "running"]
             counts = Counter(analyses[j["analysis_id"]]["endpoint_id"] for j in active)
             total = len(active)

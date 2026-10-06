@@ -93,3 +93,59 @@ test("retained retrieval judgments, nested passages and call metadata have dedic
     }),
   ).toBeVisible();
 });
+
+test("linked failed execution can be inspected without leaving the selected report", async () => {
+  const user = (await import("@testing-library/user-event")).default.setup();
+  const fetcher = vi.fn(async (url: string, options: RequestInit) => {
+    const body = JSON.parse(String(options.body));
+    return {
+      ok: true,
+      json: async () =>
+        url.endsWith("diagnostics_index")
+          ? {
+              attempts: [
+                {
+                  attempt: 1,
+                  status:
+                    body.identifier === "current" ? "completed" : "failed",
+                },
+              ],
+              previous_analyses:
+                body.identifier === "current"
+                  ? [{ id: "previous", status: "failed" }]
+                  : [],
+            }
+          : {
+              engine: "agentic",
+              available: false,
+              metadata: {
+                status: body.identifier === "current" ? "completed" : "failed",
+                usage: null,
+              },
+            },
+    };
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <Diagnostics
+      id="current"
+      task="M1"
+      engine="agentic"
+      files={[]}
+      onSource={vi.fn()}
+      onKnowledge={vi.fn()}
+    />,
+  );
+  await user.selectOptions(
+    await screen.findByLabelText("Execution"),
+    "previous",
+  );
+  await screen.findByRole("option", { name: "1 · failed" });
+  expect(
+    fetcher.mock.calls.some(
+      ([url, options]) =>
+        url.endsWith("diagnostics_trace") &&
+        JSON.parse(String(options.body)).identifier === "previous",
+    ),
+  ).toBe(true);
+});
