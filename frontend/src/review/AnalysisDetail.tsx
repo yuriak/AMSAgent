@@ -142,6 +142,40 @@ export function AnalysisDetail({ id }: { id: string }) {
         >
           Source Data
         </button>
+        {data.reviewable && (
+          <form
+            className="annotator-controls"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const name = identity.trim();
+              if (
+                name &&
+                !annotation.submitting &&
+                (await annotation.flush())
+              ) {
+                setAnnotating(undefined);
+                localStorage.setItem("amsagent.annotator", name);
+                setAnnotator(name);
+              }
+            }}
+          >
+            <label>
+              Annotator ID
+              <input
+                required
+                maxLength={100}
+                value={identity}
+                onChange={(e) => setIdentity(e.target.value)}
+              />
+            </label>
+            <button>Use annotator ID</button>
+            <span>
+              {annotator
+                ? `Saving as ${annotator}`
+                : "Enter your annotator ID to begin."}
+            </span>
+          </form>
+        )}
       </div>
       {annotating && annotation.state.startsWith("Save failed") && (
         <div role="alert" className="save-alert">
@@ -151,36 +185,6 @@ export function AnalysisDetail({ id }: { id: string }) {
             Retry pending save
           </button>
         </div>
-      )}
-      {data.reviewable && (
-        <form
-          className="annotator-controls"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const name = identity.trim();
-            if (name && !annotation.submitting && (await annotation.flush())) {
-              setAnnotating(undefined);
-              localStorage.setItem("amsagent.annotator", name);
-              setAnnotator(name);
-            }
-          }}
-        >
-          <label>
-            Annotator ID
-            <input
-              required
-              maxLength={100}
-              value={identity}
-              onChange={(e) => setIdentity(e.target.value)}
-            />
-          </label>
-          <button>Use annotator ID</button>
-          <span>
-            {annotator
-              ? `Saving as ${annotator}`
-              : "Enter your annotator ID to begin."}
-          </span>
-        </form>
       )}
       <nav className="task-nav" aria-label="Clinical tasks">
         {data.tasks.map((t) => (
