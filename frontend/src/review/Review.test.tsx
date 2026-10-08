@@ -359,3 +359,62 @@ test("diagnostics saves and leaves annotation, blocks failed saves, and restores
   expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
   localStorage.clear();
 });
+
+test("a citation in an inactive task opens on its first click", async () => {
+  const ck = "CK-0123456789abcdef0123";
+  mockReview((op) =>
+    op === "review_payload"
+      ? {
+          ...payload,
+          report: {
+            ...payload.report,
+            blocks: payload.report.blocks.map((b) =>
+              b.kind === "task" && "task_id" in b && b.task_id === "F4"
+                ? { ...b, markdown: `Evidence [${ck}].` }
+                : b,
+            ),
+          },
+        }
+      : op === "knowledge_passage"
+        ? {
+            passage_id: ck,
+            document_title: "Current reference",
+            section_path: [],
+            text: "Evidence text",
+          }
+        : undefined,
+  );
+  render(<AnalysisDetail id="a" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: ck }));
+  expect(
+    await screen.findByRole("dialog", { name: "Clinical Knowledge" }),
+  ).toBeVisible();
+  expect(await screen.findByText("Evidence text")).toBeVisible();
+});
+
+test("safe review failure remains visible when source inventory is unavailable", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => ({
+      ok: !url.endsWith("workspace_inventory"),
+      json: async () => ({
+        ...payload,
+        reviewable: false,
+        report: null,
+        review_status: {
+          code: "integrity_failure",
+          message: "Report or input identity could not be verified.",
+        },
+      }),
+    })),
+  );
+  render(<AnalysisDetail id="a" />);
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Report or input identity could not be verified.",
+  );
+  expect(screen.getByRole("button", { name: "Source Data" })).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Annotate M1" }),
+  ).not.toBeInTheDocument();
+});

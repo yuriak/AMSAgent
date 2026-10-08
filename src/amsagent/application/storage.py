@@ -173,13 +173,16 @@ class Registry:
             raise ValueError("Unknown entity ID")
         return json.loads(row[0])
 
-    def listing(self, table):
+    def listing(self, table, *, include_history=False):
         if table not in self.TABLES:
             raise ValueError("Unknown entity")
         with self.db() as db:
-            return [
+            records = [
                 json.loads(r[0]) for r in db.execute(f"SELECT data FROM {table} ORDER BY rowid")
             ]
+            if table == "analyses" and not include_history:
+                records = [r for r in records if r.get("review_selected", True)]
+            return records
 
     def put(self, table, value, db, *, insert=False):
         if table not in self.TABLES:

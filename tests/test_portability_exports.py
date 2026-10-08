@@ -81,8 +81,7 @@ async def test_legacy_migration_preserves_seals_and_annotations(app, tmp_path):
     new = tmp_path / "moved-legacy"
     shutil.move(old, new)
     s = ApplicationService(new)
-    with pytest.raises(ValueError, match="Unmapped"):
-        s.review_payload(a["id"])
+    assert s.review_payload(a["id"])["review_status"]["code"] == "resource_unavailable"
     result = s.migrate_paths(old)
     assert result["sealed_configurations_rewritten"] is False
     assert (new / result["backup"] / "app.sqlite").exists()
@@ -92,8 +91,7 @@ async def test_legacy_migration_preserves_seals_and_annotations(app, tmp_path):
     assert ApplicationService(new).review_payload(a["id"])["reviewable"]
     # Mapping does not make tampering valid.
     (new / config.relative_to(old)).write_text("{}")
-    with pytest.raises(ValueError, match="configuration changed"):
-        s.review_payload(a["id"])
+    assert s.review_payload(a["id"])["review_status"]["code"] == "integrity_failure"
 
 
 def test_deployment_resources_relocate_and_verify(app, tmp_path, monkeypatch):

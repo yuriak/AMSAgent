@@ -5,6 +5,7 @@ import type { SourceTarget, WorkspaceFile } from "./types";
 type Obj = Record<string, unknown>;
 type Index = {
   engine: string;
+  previous_analyses?: { id: string; status: string }[];
   attempts: (Obj & { attempt: number; status: string })[];
 };
 type Trace = {
@@ -396,6 +397,12 @@ export function Diagnostics({
   onSource: (t: SourceTarget) => void;
   onKnowledge: (id: string) => void;
 }) {
+  const [execution, setExecution] = useState(id);
+  const [history, setHistory] = useState<{ id: string; status: string }[]>([]);
+  useEffect(() => {
+    setExecution(id);
+    setHistory([]);
+  }, [id]);
   const [index, setIndex] = useState<Index>();
   const [attempt, setAttempt] = useState<number>();
   const [trace, setTrace] = useState<Trace>();
@@ -404,10 +411,11 @@ export function Diagnostics({
   const [query, setQuery] = useState("");
   useEffect(() => {
     let ignore = false;
-    operation<Index>("diagnostics_index", { identifier: id })
+    operation<Index>("diagnostics_index", { identifier: execution })
       .then((v) => {
         if (!ignore) {
           setIndex(v);
+          if (execution === id) setHistory(v.previous_analyses || []);
           setAttempt(v.attempts.at(-1)?.attempt);
         }
       })
@@ -417,7 +425,7 @@ export function Diagnostics({
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, execution]);
   const selectedTask = engine === "llm" ? task : undefined;
   useEffect(() => {
     let ignore = false;
@@ -425,7 +433,7 @@ export function Diagnostics({
     if (!attempt) return;
     setError("");
     operation<Trace>("diagnostics_trace", {
-      identifier: id,
+      identifier: execution,
       attempt,
       task_id: selectedTask,
     })
@@ -439,12 +447,34 @@ export function Diagnostics({
     return () => {
       ignore = true;
     };
-  }, [id, attempt, selectedTask]);
+  }, [execution, attempt, selectedTask]);
   const messages = trace?.trajectory?.messages || [];
   return (
     <section className="diagnostics-pane" aria-label="Execution diagnostics">
       <header>
         <h2>Diagnostics · {engine === "llm" ? task : "Case trajectory"}</h2>
+        {history.length > 0 && (
+          <label>
+            Execution
+            <select
+              aria-label="Execution"
+              value={execution}
+              onChange={(e) => {
+                setAttempt(undefined);
+                setTrace(undefined);
+                setError("");
+                setExecution(e.target.value);
+              }}
+            >
+              <option value={id}>Selected report</option>
+              {history.map((h, i) => (
+                <option key={h.id} value={h.id}>
+                  Previous execution {i + 1} · {h.status}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Attempt
           <select

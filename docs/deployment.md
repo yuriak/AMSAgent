@@ -103,3 +103,34 @@ mismatch is an integrity failure, not a path problem. Inspect/restore the correc
 snapshot instead. Backups preserve the previous registry and settings; keep a
 complete pre-move backup as well. Restore only while stopped, alongside its
 matching artifacts/configuration.
+
+## Current result deployments
+
+A review deployment may consolidate selected current results into a separate writable
+Application while retaining the original experiment artifacts. Sealed Analysis,
+Run, Attempt and report files must remain byte-identical. Resource relocation is
+explicit: the existing `legacy_resources` TOML table also maps recorded **current**
+external resource locations to configured logical resources. Its name does not
+imply support for superseded runtime or task formats. Knowledge build identity is
+still verified; arbitrary filesystem-root mappings are rejected.
+
+Review uses the installed current engines and Task Package. It does not reconstruct
+historical runtimes or bypass identity checks. Browsing, annotation and Diagnostics
+need local evidence and Knowledge resources, but no live inference endpoint.
+Imported endpoint records should be disabled until an operator configures a current
+endpoint for new execution; sealed historical endpoint snapshots remain unchanged.
+
+For selected-result deployments, an Analysis registry projection may set
+`review_selected: false` for retained execution history. Default Analysis listings
+omit these records; `listing("analyses", include_history=True)` includes them for
+scheduling/audit. A selected Analysis can record `previous_analysis_ids` for related
+executions of the same case and current configuration. Diagnostics verifies their
+case, PreparedRun, engine options, task, Knowledge and model profile relationships,
+then offers an execution selector. These registry links never rewrite sealed runs.
+Do not label an unrelated or differently configured execution as a retry.
+
+Review responses include `review_status` with safe `code` and `message` fields:
+`ready`, `report_unavailable`, `resource_unavailable`, `integrity_failure`, or
+`invalid_report`. Failure states keep `reviewable` false and disable annotation;
+no raw exception, credential or filesystem path is exposed. Diagnostics remains
+separately accessible where its own evidence can be verified.

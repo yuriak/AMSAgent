@@ -36,7 +36,9 @@ export function AnalysisDetail({ id }: { id: string }) {
     setError("");
     Promise.all([
       operation<ReviewData>("review_payload", { identifier: id }),
-      operation<WorkspaceFile[]>("workspace_inventory", { identifier: id }),
+      operation<WorkspaceFile[]>("workspace_inventory", {
+        identifier: id,
+      }).catch(() => []),
     ])
       .then(([d, f]) => {
         if (!ignore) {
@@ -134,10 +136,46 @@ export function AnalysisDetail({ id }: { id: string }) {
           </button>
         ))}
         <button
+          disabled={!files.length}
+          title={!files.length ? "Source Data is unavailable." : undefined}
           onClick={() => evidence.onSource({ path: files[0]?.path || "" })}
         >
           Source Data
         </button>
+        {data.reviewable && (
+          <form
+            className="annotator-controls"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const name = identity.trim();
+              if (
+                name &&
+                !annotation.submitting &&
+                (await annotation.flush())
+              ) {
+                setAnnotating(undefined);
+                localStorage.setItem("amsagent.annotator", name);
+                setAnnotator(name);
+              }
+            }}
+          >
+            <label>
+              Annotator ID
+              <input
+                required
+                maxLength={100}
+                value={identity}
+                onChange={(e) => setIdentity(e.target.value)}
+              />
+            </label>
+            <button>Use annotator ID</button>
+            <span>
+              {annotator
+                ? `Saving as ${annotator}`
+                : "Enter your annotator ID to begin."}
+            </span>
+          </form>
+        )}
       </div>
       {annotating && annotation.state.startsWith("Save failed") && (
         <div role="alert" className="save-alert">
@@ -147,36 +185,6 @@ export function AnalysisDetail({ id }: { id: string }) {
             Retry pending save
           </button>
         </div>
-      )}
-      {data.reviewable && (
-        <form
-          className="annotator-controls"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const name = identity.trim();
-            if (name && !annotation.submitting && (await annotation.flush())) {
-              setAnnotating(undefined);
-              localStorage.setItem("amsagent.annotator", name);
-              setAnnotator(name);
-            }
-          }}
-        >
-          <label>
-            Annotator ID
-            <input
-              required
-              maxLength={100}
-              value={identity}
-              onChange={(e) => setIdentity(e.target.value)}
-            />
-          </label>
-          <button>Use annotator ID</button>
-          <span>
-            {annotator
-              ? `Saving as ${annotator}`
-              : "Enter your annotator ID to begin."}
-          </span>
-        </form>
       )}
       <nav className="task-nav" aria-label="Clinical tasks">
         {data.tasks.map((t) => (
@@ -282,7 +290,10 @@ export function AnalysisDetail({ id }: { id: string }) {
             >
               <h2>Clinical Review Report</h2>
               {!data.reviewable ? (
-                <p>No completed, structurally valid report is available.</p>
+                <p role="status">
+                  {data.review_status?.message ??
+                    "No completed, structurally valid report is available."}
+                </p>
               ) : (
                 data.report?.blocks.map((b, i) =>
                   b.kind === "task" ? (
@@ -292,7 +303,10 @@ export function AnalysisDetail({ id }: { id: string }) {
                       className={`task-section ${active === b.task_id ? "active-task" : ""}`}
                       tabIndex={0}
                       onClick={() => setActive(b.task_id!)}
-                      onFocus={() => setActive(b.task_id!)}
+                      onFocus={(event) => {
+                        if (event.target === event.currentTarget)
+                          setActive(b.task_id!);
+                      }}
                     >
                       <h3>
                         {b.task_id} —{" "}
