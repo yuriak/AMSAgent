@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { AnnotationCompletion } from "../AnnotationCompletion";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { caseLabel, operation } from "../api";
 import { Badge, date } from "../components";
 import { Markdown } from "./Markdown";
@@ -59,17 +66,20 @@ export function AnalysisDetail({ id }: { id: string }) {
       .getElementById(`task-${task}`)
       ?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
-  const evidence = useMemo(() => ({
-    files,
-    onSource: (target: SourceTarget) => {
-      setKnowledge(undefined);
-      setSource(target);
-    },
-    onKnowledge: (passage: string) => {
-      setSource(undefined);
-      setKnowledge(passage);
-    },
-  }), [files]);
+  const evidence = useMemo(
+    () => ({
+      files,
+      onSource: (target: SourceTarget) => {
+        setKnowledge(undefined);
+        setSource(target);
+      },
+      onKnowledge: (passage: string) => {
+        setSource(undefined);
+        setKnowledge(passage);
+      },
+    }),
+    [files],
+  );
   if (error)
     return (
       <main>
@@ -178,6 +188,13 @@ export function AnalysisDetail({ id }: { id: string }) {
           </form>
         )}
       </div>
+      {data.reviewable && (
+        <AnnotationCompletion
+          analysis={id}
+          annotator={annotator}
+          revision={JSON.stringify(annotation.statuses)}
+        />
+      )}
       {annotating && annotation.state.startsWith("Save failed") && (
         <div role="alert" className="save-alert">
           Annotation could not be saved. Your pending changes remain on{" "}

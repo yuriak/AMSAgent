@@ -65,3 +65,20 @@ scoring or cohort selection. Downstream consumers define those policies.
 Python callers use `ApplicationService(root, read_only=True)` and
 `export_annotations()` / `export_analyses()`; `write_export` serializes the resulting
 rows. Read-only services reject administrative writes.
+
+## Completed single-Analysis annotation download
+
+The Analyses list groups rows by Case; each repeated run, engine and endpoint keeps
+its own Analysis ID and actions. Choose the current Annotator ID to view saved and
+submitted counts. The Review page shows the same counts and updates after submission.
+
+When every task in that Analysis's Task Package is explicitly submitted by that
+annotator, Export annotations offers CSV (default) or JSONL. The server independently
+checks the exact Analysis + Annotator pair, native report validity and all required
+task records. Drafts, missing tasks and legacy inferred-complete records cannot pass
+this gate. Downloads preserve schema/response and provenance, in Task Package order,
+without altering saved annotations. The HTTP route is
+`/analyses/{analysis_id}/annotation-export?annotator_id=ID&format=csv`.
+
+The existing read-only `app export annotations|analyses` CLI and `--submitted-only`
+remain the full-cohort export path, including its historical/draft semantics.

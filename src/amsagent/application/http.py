@@ -64,6 +64,31 @@ def server_for(service, host="127.0.0.1", port=8000):
                     self.end_headers()
                     self.wfile.write(content)
                     return
+                if len(parts) == 3 and parts[0] == "analyses" and parts[2] == "annotation-export":
+                    options = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                    if set(options) - {"format", "annotator_id"} or any(
+                        len(v) != 1 for v in options.values()
+                    ):
+                        raise ValueError("Invalid export options")
+                    format = options.get("format", ["csv"])[0]
+                    content = service.annotation_download(
+                        parts[1], options.get("annotator_id", [""])[0], format
+                    )
+                    self.send_response(200)
+                    self.send_header(
+                        "Content-Type",
+                        ("text/csv" if format == "csv" else "application/x-ndjson")
+                        + "; charset=utf-8",
+                    )
+                    self.send_header(
+                        "Content-Disposition", f'attachment; filename="annotations.{format}"'
+                    )
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
                 if parts == ["management"]:
                     return self.reply(200, operate(service, "management", {}))
                 if (

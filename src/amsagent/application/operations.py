@@ -26,6 +26,7 @@ def operate(service, operation, payload):
         "annotation_get",
         "annotation_save",
         "annotation_statuses",
+        "annotation_progress",
         "diagnostics_index",
         "diagnostics_trace",
     }

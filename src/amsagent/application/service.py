@@ -49,6 +49,18 @@ class ApplicationService(
             with self.guard():
                 bind_deployment(self.root, self.deployment)
 
+    def annotation_progress(self, identifier, annotator_id):
+        from .annotation_completion import progress
+
+        reader = ApplicationService(self.root, deployment=self.deployment, read_only=True)
+        return progress(reader, identifier, annotator_id)
+
+    def annotation_download(self, identifier, annotator_id, format="csv"):
+        from .annotation_completion import download
+
+        reader = ApplicationService(self.root, deployment=self.deployment, read_only=True)
+        return download(reader, identifier, annotator_id, format)
+
     def components(self, config, *, inspect_only=False):
         return build_components(self.paths.configuration(config), inspect_only=inspect_only)
 

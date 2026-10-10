@@ -447,3 +447,9 @@ All operations use JSON POST `/operations/<name>` and `identifier` (Analysis ID)
 For the first annotation save, `expected_updated_at` is null; subsequent saves
 send the latest returned timestamp. Exact source downloads use GET
 `/analyses/<id>/source-download?path=<inventory-relative-path>`.
+
+The Analyses view groups matching rows under expandable Cases while preserving each
+Analysis ID, endpoint, engine, Job state and Cancel/Retry/Run Again controls. Annotator
+progress and completed CSV/JSONL download are scoped to the selected Analysis and
+Annotator, never to the whole Case. See [exports](exports.md) and
+[editable annotation configuration](deployment.md#editable-annotation-forms).
