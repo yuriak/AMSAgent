@@ -1,0 +1,102 @@
+[
+  {
+    "profile": {
+      "model": "synthetic-model",
+      "provider": "openai",
+      "endpoint_label": "default",
+      "timeout": 600,
+      "temperature": null,
+      "top_p": null,
+      "max_tokens": 16384,
+      "seed": null,
+      "structured_output_mode": "json_schema",
+      "extra_kwargs_json": "{}"
+    },
+    "config": {
+      "step_limit": 40,
+      "tool_limit": 120,
+      "wall_time_seconds": 7200,
+      "max_consecutive_format_errors": 5,
+      "context_soft_limit_tokens": 0,
+      "context_finalization_steps": 2,
+      "sandbox": {
+        "timeout": 180,
+        "max_command_chars": 200000,
+        "max_output_bytes": 100000
+      }
+    },
+    "runner": "mini-swe/2:f292ddaf4dfdd28c18a1711f9ef2ff795821049c9b3c6d229a72716bbe2fdad3",
+    "engine": {
+      "name": "agentic",
+      "backend": "mini-swe/2:f292ddaf4dfdd28c18a1711f9ef2ff795821049c9b3c6d229a72716bbe2fdad3",
+      "configuration": [
+        [
+          "engine_version",
+          "2"
+        ],
+        [
+          "knowledge_identity",
+          "none"
+        ],
+        [
+          "knowledge_instructions_sha256",
+          "6a4df8d72fcba636617a299f4256db251ac8e0e7b6293f5095087bf129b280b8"
+        ],
+        [
+          "instructions_sha256",
+          "ea599cc0fc4e4ae2f44a9ad0ad2ab30728a0f827aa3d7c0934c25f28d37a1228"
+        ]
+      ]
+    }
+  },
+  {
+    "profile": {
+      "model": "synthetic-model",
+      "provider": "openai",
+      "endpoint_label": "default",
+      "timeout": 600,
+      "temperature": null,
+      "top_p": null,
+      "max_tokens": 16384,
+      "seed": null,
+      "structured_output_mode": "json_schema",
+      "extra_kwargs_json": "{}"
+    },
+    "config": {
+      "step_limit": 40,
+      "tool_limit": 120,
+      "wall_time_seconds": 123,
+      "max_consecutive_format_errors": 5,
+      "context_soft_limit_tokens": 12345,
+      "context_finalization_steps": 2,
+      "sandbox": {
+        "timeout": 180,
+        "max_command_chars": 200000,
+        "max_output_bytes": 100000
+      }
+    },
+    "runner": "mini-swe/2:089b589cf61794350d76d46042f352276df2b6b11f3533a0b05552887b246be0",
+    "engine": {
+      "name": "agentic",
+      "backend": "mini-swe/2:089b589cf61794350d76d46042f352276df2b6b11f3533a0b05552887b246be0",
+      "configuration": [
+        [
+          "engine_version",
+          "2"
+        ],
+        [
+          "knowledge_identity",
+          "none"
+        ],
+        [
+          "knowledge_instructions_sha256",
+          "6a4df8d72fcba636617a299f4256db251ac8e0e7b6293f5095087bf129b280b8"
+        ],
+        [
+          "instructions_sha256",
+          "ea599cc0fc4e4ae2f44a9ad0ad2ab30728a0f827aa3d7c0934c25f28d37a1228"
+        ]
+      ]
+    }
+  }
+]

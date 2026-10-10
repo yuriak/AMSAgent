@@ -7,11 +7,12 @@ from pathlib import Path
 
 from ..preparation import PreparedRun
 from ..runtime import ModelProfile, ModelTransport
-from ..runtime.litellm_backend import resolve_profile
 from ..tasks import load_task_package
 
 
 def endpoint_config(value):
+    from ..runtime.litellm_backend import resolve_profile
+
     allowed = {"name", "enabled", "base_url", "api_key", "profile", "max_active_runs"}
     if set(value) - allowed:
         raise ValueError("Unknown endpoint fields")
@@ -87,7 +88,6 @@ def components(config, *, inspect_only=False):
     """
     from ..engines.knowledge_policy import KnowledgePolicy
     from ..engines.llm import LLMReasoningEngine
-    from ..runtime import LiteLLMTaskBackend
 
     prepared = PreparedRun.load(Path(config["prepared_path"]))
     tasks = load_task_package()
@@ -128,12 +128,23 @@ def components(config, *, inspect_only=False):
             if "overrides" in policy:
                 policy["overrides"] = tuple(tuple(pair) for pair in policy["overrides"])
             options["knowledge_policy"] = KnowledgePolicy(**policy)
-        engine = LLMReasoningEngine(
-            LiteLLMTaskBackend(profile, transport), knowledge=knowledge, **options
-        )
+        if inspect_only:
+            from ..runtime.inspection import TaskIdentity
+
+            backend = TaskIdentity(profile)
+        else:
+            from ..runtime import LiteLLMTaskBackend
+
+            backend = LiteLLMTaskBackend(profile, transport)
+        engine = LLMReasoningEngine(backend, knowledge=knowledge, **options)
     elif config["engine"] == "agentic":
         from ..engines.agentic import AgenticReasoningEngine
-        from ..runtime import AgentRuntimeConfig, MiniSweAgentRunner
+        from ..runtime.agent_contract import AgentRuntimeConfig
+
+        if inspect_only:
+            from ..runtime.inspection import AgentIdentity as Runner
+        else:
+            from ..runtime import MiniSweAgentRunner as Runner
 
         options = dict(options)
         if "sandbox" in options:
@@ -141,7 +152,7 @@ def components(config, *, inspect_only=False):
 
             options["sandbox"] = SandboxConfig(**options["sandbox"])
         engine = AgenticReasoningEngine(
-            MiniSweAgentRunner(profile, transport, config=AgentRuntimeConfig(**options)),
+            Runner(profile, transport, config=AgentRuntimeConfig(**options)),
             knowledge=knowledge,
         )
     else:

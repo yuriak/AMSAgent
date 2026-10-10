@@ -5,7 +5,7 @@ import json
 import math
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from importlib.resources import files
 
 import litellm
@@ -15,73 +15,10 @@ from minisweagent.models.litellm_model import LitellmModel
 
 from ..engines.agentic import AgentResponse
 from ..engines.base import BackendOutputError, BackendRequestError, BackendUnavailable, Usage
-from ..preparation import canonical_json, digest_bytes
+from .agent_contract import TOOLS, AgentRuntimeConfig, agent_identity
 from .litellm_backend import normalize_error
 from .profile import ModelTransport
-from .sandbox import BubblewrapEnvironment, SandboxConfig
-
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": {
-                "type": "object",
-                "properties": properties,
-                "required": required,
-                "additionalProperties": False,
-            },
-        },
-    }
-    for name, description, properties, required in [
-        (
-            "run_python",
-            "Execute Python source in the case workspace.",
-            {"code": {"type": "string"}},
-            ["code"],
-        ),
-        (
-            "run_bash",
-            "Execute a Bash command in the case workspace.",
-            {"command": {"type": "string"}},
-            ["command"],
-        ),
-        (
-            "search_clinical_knowledge",
-            "Find external clinical reference passages.",
-            {"query": {"type": "string"}, "top_k": {"type": "integer", "minimum": 1, "maximum": 3}},
-            ["query"],
-        ),
-        ("submit", "Submit the completed ANALYSIS.md report.", {}, []),
-    ]
-]
-
-
-@dataclass(frozen=True)
-class AgentRuntimeConfig:
-    step_limit: int = 40
-    tool_limit: int = 120
-    wall_time_seconds: float = 7200
-    max_consecutive_format_errors: int = 5
-    context_soft_limit_tokens: int = 0
-    context_finalization_steps: int = 2
-    sandbox: SandboxConfig = field(default_factory=SandboxConfig)
-
-    def __post_init__(self):
-        if (
-            min(
-                self.step_limit,
-                self.tool_limit,
-                self.wall_time_seconds,
-                self.max_consecutive_format_errors,
-                self.context_finalization_steps,
-            )
-            <= 0
-        ):
-            raise ValueError("Agent runtime limits must be positive")
-        if self.context_soft_limit_tokens < 0:
-            raise ValueError("Context threshold must not be negative")
+from .sandbox import BubblewrapEnvironment
 
 
 def terminal(code):
@@ -357,18 +294,7 @@ class MiniSweAgentRunner:
 
     @property
     def identity(self):
-        config = {
-            "profile": {
-                key: value
-                for key, value in self.profile.safe_config().items()
-                if key != "structured_output_mode"
-            },
-            "runtime": asdict(self.config),
-            "instructions": self.instructions,
-            "tools": TOOLS,
-            "mini_version": "2.4.6",
-        }
-        return "mini-swe/2:" + digest_bytes(canonical_json(config).encode())
+        return agent_identity(self.profile, self.config, self.instructions)
 
     async def run(self, request):
         stop = threading.Event()

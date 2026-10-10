@@ -1,6 +1,6 @@
 """Real API model adapters and restricted tool execution."""
 
-from .litellm_backend import LiteLLMTaskBackend
+from .agent_contract import AgentRuntimeConfig
 from .profile import ModelProfile, ModelTransport
 
 __all__ = [
@@ -13,7 +13,11 @@ __all__ = [
 
 
 def __getattr__(name):
-    if name in {"AgentRuntimeConfig", "MiniSweAgentRunner"}:
+    if name == "LiteLLMTaskBackend":
+        from .litellm_backend import LiteLLMTaskBackend
+
+        return LiteLLMTaskBackend
+    if name == "MiniSweAgentRunner":
         from . import mini
 
         return getattr(mini, name)
