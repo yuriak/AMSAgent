@@ -1,3 +1,4 @@
+import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { SourceTarget, WorkspaceFile } from "./types";
@@ -52,7 +53,7 @@ export function linkCitations(text: string, files: WorkspaceFile[]) {
     })
     .join("");
 }
-export function Markdown({
+export const Markdown = memo(function Markdown({
   text,
   files = [],
   onSource,
@@ -109,4 +110,4 @@ export function Markdown({
       </ReactMarkdown>
     </div>
   );
-}
+});

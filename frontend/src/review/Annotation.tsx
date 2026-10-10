@@ -34,60 +34,77 @@ export function useAnnotation(
     dirty = useRef(false),
     submission = useRef(false),
     revision = useRef(0),
+    lastEdit = useRef(0),
     saving = useRef<Promise<boolean> | undefined>(undefined),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flush = useCallback(async (): Promise<boolean> => {
-    clearTimeout(timer.current);
-    if (saving.current) {
-      const ok = await saving.current;
-      if (!ok) return false;
-    }
-    if (!dirty.current || !current.current) return true;
-    const save = async () => {
-      while (dirty.current && current.current) {
-        const old = current.current,
-          version = revision.current;
-        setState("Saving…");
-        try {
-          const saved = await operation<Annotation>("annotation_save", {
-            identifier: id,
-            task_id: old.task_id,
-            annotator_id: old.annotator_id,
-            response: old.response,
-            schema_digest: old.schema_digest,
-            expected_updated_at: old.updated_at ?? null,
-          });
-          current.current = {
-            ...saved,
-            response:
-              revision.current === version
-                ? saved.response
-                : current.current.response,
-          };
-          dirty.current = revision.current !== version;
-          setRecord({ ...current.current });
-          setStatuses((s) => ({ ...s, [saved.task_id]: saved.status }));
-          setState(
-            dirty.current
-              ? "Unsaved changes"
-              : saved.status === "submitted"
-                ? "Submitted"
-                : "Draft saved",
-          );
-        } catch {
-          setState(
-            "Save failed. Your changes remain here; retry before leaving.",
-          );
-          return false;
-        }
+  const flush = useCallback(
+    async (force = true): Promise<boolean> => {
+      clearTimeout(timer.current);
+      if (saving.current) {
+        if (!force) return true;
+        const ok = await saving.current;
+        if (!ok) return false;
       }
-      return true;
-    };
-    saving.current = save();
-    const ok = await saving.current;
-    saving.current = undefined;
-    return ok;
-  }, [id]);
+      if (!dirty.current || !current.current) return true;
+      const save = async () => {
+        while (dirty.current && current.current) {
+          const old = current.current,
+            version = revision.current;
+          setState("Saving…");
+          try {
+            const saved = await operation<Annotation>("annotation_save", {
+              identifier: id,
+              task_id: old.task_id,
+              annotator_id: old.annotator_id,
+              response: old.response,
+              schema_digest: old.schema_digest,
+              expected_updated_at: old.updated_at ?? null,
+            });
+            current.current = {
+              ...saved,
+              response:
+                revision.current === version
+                  ? saved.response
+                  : current.current.response,
+            };
+            dirty.current = revision.current !== version;
+            if (!dirty.current) setRecord({ ...current.current });
+            setStatuses((s) =>
+              s[saved.task_id] === saved.status
+                ? s
+                : { ...s, [saved.task_id]: saved.status },
+            );
+            setState(
+              dirty.current
+                ? "Unsaved changes"
+                : saved.status === "submitted"
+                  ? "Submitted"
+                  : "Draft saved",
+            );
+          } catch {
+            setState(
+              "Save failed. Your changes remain here; retry before leaving.",
+            );
+            return false;
+          }
+          if (!force) break;
+        }
+        return true;
+      };
+      saving.current = save();
+      const ok = await saving.current;
+      saving.current = undefined;
+      if (ok && !force && dirty.current) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(
+          () => void flush(false),
+          Math.max(0, 2000 - (Date.now() - lastEdit.current)),
+        );
+      }
+      return ok;
+    },
+    [id],
+  );
   useEffect(() => {
     const guard = async () => !submission.current && (await flush());
     reviewNavigation.flush = guard;
@@ -209,11 +226,12 @@ export function useAnnotation(
       response: clean(r.schema, { ...r.response, [key]: value }),
     };
     revision.current++;
+    lastEdit.current = Date.now();
     dirty.current = true;
     setRecord({ ...current.current });
     setState("Unsaved changes");
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), 700);
+    timer.current = setTimeout(() => void flush(false), 2000);
   }
   return { record, state, statuses, update, flush, submit, submitting };
 }
