@@ -10,3 +10,11 @@ recursive-include frontend/e2e *.ts *.py
 
 global-exclude *-checkpoint.*
 prune docs/.ipynb_checkpoints
+
+include scripts/install.sh scripts/start.sh scripts/local_env.sh scripts/install_local.py
+include configs/annotation.example.json
+prune .tools
+prune .cache
+prune .venv
+prune data
+exclude amsagent.toml configs/annotation.json

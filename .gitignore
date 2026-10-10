@@ -23,3 +23,6 @@ test-results/
 /rebuilt-cases/
 
 /configs/annotation.json
+
+.tools/
+.cache/

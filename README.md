@@ -20,19 +20,30 @@ inference or model-server management is required by this package.
 
 ## Install and start
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From a standalone checkout:
+On Linux with Bash, Git, a bootstrap Python (`python3`) and network access:
 
 ```bash
-uv python install 3.12
-uv sync --locked --managed-python --extra excel --extra knowledge
-source .venv/bin/activate
-cp amsagent.example.toml amsagent.toml
-amsagent app --deployment amsagent.toml init
-amsagent app --deployment amsagent.toml serve
+git clone https://github.com/yuriak/AMSAgent.git
+cd AMSAgent
+bash scripts/install.sh
+bash scripts/start.sh
 ```
 
+The installer puts uv/managed Python in `.tools/`, the locked base environment in
+`.venv/`, and download/runtime caches in `.cache/`. It seeds `amsagent.toml` and the
+editable `configs/annotation.json` only when missing. Re-running preserves site edits.
+**You must provide your own OpenAI-compatible LLM endpoint** and configure it in
+Settings. No model weights or model server are installed, downloaded or started.
+
+Optional capabilities remain opt-in: pass `--extra knowledge`, `--extra excel`,
+`--extra bigquery` or `--extra bigquery-storage` to `install.sh` as needed. Keep the
+same desired extra flags when repeating installation. Developers may still use
+normal `uv sync --locked` and `python -m amsagent` workflows.
+
 Open `http://127.0.0.1:8000/`. The wheel includes the production frontend;
-Node is only needed to develop/rebuild it. Linux local processes/POSIX locks are
+Node is only needed to develop/rebuild it.
+Use `bash scripts/start.sh --deployment /path/site.toml --port 8001` for a custom
+configuration/port; it always binds loopback. Linux local processes/POSIX locks are
 required; Agent tool execution additionally requires working **Bubblewrap**.
 LLM reasoning does not initialize the Agent runtime.
 
@@ -54,10 +65,10 @@ schedules queued work with global and endpoint-specific capacity limits.
 The same service supports direct commands and blocking batch execution:
 
 ```bash
-amsagent app --deployment amsagent.toml import examples/cases/packages/*.zip
-amsagent app --deployment amsagent.toml list cases
-amsagent app --deployment amsagent.toml export annotations --format csv --output annotations.csv
-amsagent app --deployment amsagent.toml export analyses --format jsonl --output analyses.jsonl
+.venv/bin/amsagent app --deployment amsagent.toml import examples/cases/packages/*.zip
+.venv/bin/amsagent app --deployment amsagent.toml list cases
+.venv/bin/amsagent app --deployment amsagent.toml export annotations --format csv --output annotations.csv
+.venv/bin/amsagent app --deployment amsagent.toml export analyses --format jsonl --output analyses.jsonl
 ```
 
 Mutating standalone CLI commands require the server to be stopped; use browser/API

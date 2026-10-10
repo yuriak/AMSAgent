@@ -1,6 +1,9 @@
 # Portable deployment
 
-Copy `amsagent.example.toml` to `amsagent.toml`. The configuration directory is
+For a new Linux installation, run `bash scripts/install.sh`, then
+`bash scripts/start.sh`. The installer creates `amsagent.toml` and
+`configs/annotation.json` without overwriting existing files. For a manually managed
+environment, copy `amsagent.example.toml` to `amsagent.toml`. The configuration directory is
 the deployment root. Relative configuration paths resolve there, never against
 the command's working directory. A default installation contains:
 
@@ -158,3 +161,23 @@ Application settings **for new records**. Without a file, existing embedded sett
 and the packaged default continue to work. Saved annotations retain their frozen
 schema, response, revisions and lifecycle; editing the file never changes them.
 Forms are for human review and are not sent to the clinical model.
+
+
+## Local installation lifecycle
+
+`install.sh` installs only the locked base application with project-contained uv,
+managed Python 3.12 and caches. Bootstrap Python is used only to acquire/run uv;
+no global pip, shell-profile modification, Node build, model download or model server
+is performed. User-provided compatible endpoints are configured through Settings.
+Optional extras are selected explicitly, for example `bash scripts/install.sh --extra knowledge`.
+The existing API clients are part of the base lock; Torch/vLLM are not required.
+
+`start.sh` uses the installed environment only and starts the existing local
+Application Scheduler/Endpoint manager on loopback. Both scripts resolve their own
+project path, so they can be invoked from another working directory. Explicit
+`--deployment FILE` is interpreted relative to the caller; paths inside FILE remain
+relative to FILE. Startup never installs missing extras or launches a model.
+Stop the server before rerunning installation; keep configuration/data backups before
+upgrading. An install failure reports its stage and preserves existing configs/data.
+Development/release builds still use `scripts/build_release.sh`; users launch the
+tracked production frontend without npm. Linux only; no Windows/macOS support claim.
