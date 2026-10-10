@@ -20,3 +20,8 @@ embedding_cache = "data/embedding_cache"
 # [legacy_resources]
 # "/previous/knowledge" = "resource://clinical_knowledge"
 # "/previous/embedding-cache" = "resource://embedding_cache"
+
+# Optional editable human annotation form; installer enables this path.
+# File configuration takes precedence over embedded settings for NEW annotations only.
+# [annotation]
+# file = "configs/annotation.json"

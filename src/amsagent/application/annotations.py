@@ -40,7 +40,13 @@ class Annotations:
         ).fetchone()
         if row:
             return self._annotation_lifecycle(json.loads(row[0]), db)
-        schema, digest = resolve(self.settings.get("annotation_configuration"), task_id)
+        # Explicit deployment file wins for new records only; existing frozen records return above.
+        config = (
+            self.deployment.annotation_configuration()
+            if self.deployment and self.deployment.annotation_file
+            else self.settings.get("annotation_configuration")
+        )
+        schema, digest = resolve(config, task_id)
         return {
             "analysis_id": identifier,
             "task_id": task_id,

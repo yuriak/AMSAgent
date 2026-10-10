@@ -29,7 +29,7 @@ class Deployment:
         self.root = self.path.parent
         with self.path.open("rb") as handle:
             self.config = tomllib.load(handle)
-        if set(self.config) - {"paths", "knowledge", "external", "legacy_resources"}:
+        if set(self.config) - {"paths", "knowledge", "external", "legacy_resources", "annotation"}:
             raise ValueError("Unknown deployment configuration section")
         if any(not isinstance(v, dict) for v in self.config.values()):
             raise ValueError("Deployment sections must be tables")
@@ -59,6 +59,26 @@ class Deployment:
         ):
             raise DeploymentPathError("Legacy mappings must target a logical resource reference")
         self.knowledge_default()
+        annotation = self.config.get("annotation", {})
+        if set(annotation) - {"file"}:
+            raise ValueError("Unknown annotation configuration setting")
+        self.annotation_file = self.configured(annotation["file"]) if "file" in annotation else None
+        if self.annotation_file:
+            self.annotation_configuration()
+
+    def annotation_configuration(self):
+        if self.annotation_file is None:
+            return None
+        import json
+
+        from .annotation_schema import configuration
+
+        try:
+            return configuration(json.loads(self.annotation_file.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError) as exc:
+            raise DeploymentPathError(
+                f"Cannot load annotation form {self.annotation_file}; check [annotation].file and JSON schema"
+            ) from exc
 
     def configured(self, value):
         if not isinstance(value, str) or not value:

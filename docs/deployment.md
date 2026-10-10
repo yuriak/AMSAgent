@@ -134,3 +134,27 @@ Review responses include `review_status` with safe `code` and `message` fields:
 `invalid_report`. Failure states keep `reviewable` false and disable annotation;
 no raw exception, credential or filesystem path is exposed. Diagnostics remains
 separately accessible where its own evidence can be verified.
+
+## Editable annotation forms
+
+The local installer creates `configs/annotation.json` from the complete shipped
+example. Enable it explicitly in the deployment TOML:
+
+```toml
+[annotation]
+file = "configs/annotation.json"
+```
+
+The path resolves relative to that TOML, including custom deployments and relocated
+project directories. The file contains `schemas` and `mapping` (`default`, `groups`,
+`tasks`); per-task mapping overrides group mapping, which overrides the default.
+Fields support required flags, options and declarative `visible_when` conditions.
+The existing annotation schema validator applies; malformed or missing configured
+files fail explicitly. Restart after changing the TOML path; edits to the JSON are
+read when a new annotation is opened.
+
+An explicit file takes precedence over embedded `annotation_configuration` in
+Application settings **for new records**. Without a file, existing embedded settings
+and the packaged default continue to work. Saved annotations retain their frozen
+schema, response, revisions and lifecycle; editing the file never changes them.
+Forms are for human review and are not sent to the clinical model.

@@ -21,3 +21,5 @@ test-results/
 /amsagent.toml
 /data/
 /rebuilt-cases/
+
+/configs/annotation.json
