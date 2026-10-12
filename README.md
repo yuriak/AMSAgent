@@ -118,3 +118,7 @@ Public tests use fictional data and controlled model substitutes. A separate
 [deterministic core example](examples/synthetic/README.md) is available through
 `amsagent demo`; it does not call a real endpoint and is not the clinical workflow
 shown above. No mock OpenAI server is distributed as a user deployment component.
+
+## License
+
+AMSAgent is released under the [Apache License, Version 2.0](LICENSE).
