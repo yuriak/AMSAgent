@@ -1,5 +1,8 @@
 # Real model runtime
 
+See the [operator configuration guide](configuration.md) for editable templates,
+apply commands, precedence and startup troubleshooting.
+
 The real LLM task backend uses LiteLLM. The Agent runner uses mini-SWE-agent
 2.4.6's `DefaultAgent.run` loop and LiteLLM model integration, with narrow clinical
 tool, sandbox and runtime hooks. No local reasoning model/server or reasoning
@@ -255,3 +258,20 @@ remain part of Agent identity. See knowledge.md for failure and filtering behavi
 The Application Service persists complete endpoint snapshots internally and passes
 direct credentials through ModelTransport. They remain outside engine identity,
 model-facing prompts and clinical reports. See [application usage](application.md).
+
+## Optional model-serving examples
+
+Provide and manage your own server environment. These scripts are alternatives;
+AMSAgent installation/startup neither installs their backends nor starts them.
+Both default to loopback port **8001**, leaving **8000** for the application:
+
+```bash
+bash scripts/serve_vllm.sh YOUR_MODEL_PATH_OR_ID
+# Alternatively, in an environment with SGLang installed:
+bash scripts/serve_sglang.sh YOUR_MODEL_PATH_OR_ID
+```
+
+Use `HOST=... PORT=... TP=...` to override bind address, port and tensor parallelism;
+SGLang also accepts `PYTHON=...`. Additional arguments pass to the chosen server.
+`DRY_RUN=1` prints the command without launching. Set the Endpoint base URL to
+`http://127.0.0.1:8001/v1` for these defaults and use the actually advertised model ID.

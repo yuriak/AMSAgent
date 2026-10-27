@@ -1,0 +1,62 @@
+{
+  "max_active_runs": 2,
+  "cancel_grace_seconds": 10,
+  "analysis_defaults": {
+    "engine_options": {
+      "llm": {
+        "concurrency": 4,
+        "task_attempts": 1,
+        "knowledge_policy": {
+          "default": "adaptive",
+          "overrides": [
+            [
+              "M1",
+              "never"
+            ],
+            [
+              "M2",
+              "never"
+            ],
+            [
+              "M4",
+              "never"
+            ],
+            [
+              "E1",
+              "never"
+            ],
+            [
+              "E2",
+              "never"
+            ]
+          ],
+          "max_queries": 3,
+          "top_k_per_query": 3,
+          "max_total_passages": 8,
+          "preliminary_retries": 2
+        }
+      },
+      "agentic": {
+        "step_limit": 40,
+        "tool_limit": 120,
+        "wall_time_seconds": 7200,
+        "max_consecutive_format_errors": 5,
+        "context_soft_limit_tokens": 0,
+        "context_finalization_steps": 2,
+        "sandbox": {
+          "timeout": 180,
+          "max_command_chars": 200000,
+          "max_output_bytes": 100000
+        }
+      }
+    },
+    "knowledge": {
+      "path": "resource://clinical_knowledge/references",
+      "embedding": {
+        "model": "BAAI/bge-small-en-v1.5",
+        "cache_dir": "resource://embedding_cache/.",
+        "local_files_only": false
+      }
+    }
+  }
+}

@@ -1,26 +1,44 @@
+<div align="center">
+
 # AMSAgent
 
-AMSAgent is an end-to-end framework for blood-culture review and antimicrobial
-stewardship. It prepares clinical records, runs either task-level LLM reasoning
-or a case-level tool-using Agent, and provides one browser interface for reviewing
-reports, source evidence and clinician annotations.
+**AMSAgent: An End-to-End Framework for Blood-Culture Review and Antimicrobial Stewardship**
 
-```text
-Case Package / source records → Site Adapter → PreparedRun
-  ├─ Compiled Patient Context → LLM Reasoning
-  └─ Case Workspace          → Agentic Reasoning
-           ↓
-Clinical Review Report → shared structural validation → Review / Annotation
-```
+**Paper (arXiv: coming soon)** · **Video (coming soon)** · **BibTeX (coming soon)**
 
-Both engines answer the same 24 tasks (M1–M6, E1–E10, F1–F8). Optional Clinical
-Knowledge uses a frozen, separately built collection. Model serving is external:
-provide an available OpenAI-compatible endpoint. No GPU, Torch, local vLLM
-inference or model-server management is required by this package.
+[Code](https://github.com/yuriak/AMSAgent) · [Apache 2.0 License](LICENSE)
 
-## Install and start
+</div>
 
-On Linux with Bash, Git, a bootstrap Python (`python3`) and network access:
+## Overview
+
+AMSAgent supports antimicrobial stewardship review following a positive blood
+culture. Source-specific adapters organize patient evidence for either task-level
+**LLM Reasoning** or case-level, tool-using **Agentic Reasoning**. Both answer the
+same 24 clinical questions and produce a shared Clinical Review Report. A browser
+interface brings together patient evidence, clinical-reference citations and
+clinician annotations for review.
+
+## System architecture
+
+![AMSAgent system architecture](assets/architecture.png)
+
+MIMIC and ALF reference adapters prepare a Compiled Patient Context and Case
+Workspace. Both reasoning modes can consult a separately built Clinical Knowledge
+collection. Shared structural validation makes reports available for human review.
+
+## Demo / interface
+
+![AMSAgent clinical review interface](assets/interface.png)
+
+The paper's selected interface view shows patient evidence alongside the report,
+with knowledge citations and per-task annotation supporting clinician review.
+Source Data and Diagnostics provide access to the underlying records and execution
+evidence.
+
+## Quick start
+
+On **Linux**, with Bash, Git, a bootstrap `python3` and network access:
 
 ```bash
 git clone https://github.com/yuriak/AMSAgent.git
@@ -29,96 +47,62 @@ bash scripts/install.sh
 bash scripts/start.sh
 ```
 
-The installer puts uv/managed Python in `.tools/`, the locked base environment in
-`.venv/`, and download/runtime caches in `.cache/`. It seeds `amsagent.toml` and the
-editable `configs/annotation.json` only when missing. Re-running preserves site edits.
-**You must provide your own OpenAI-compatible LLM endpoint** and configure it in
-Settings. No model weights or model server are installed, downloaded or started.
+Open **http://127.0.0.1:8000**:
 
-Optional capabilities remain opt-in: pass `--extra knowledge`, `--extra excel`,
-`--extra bigquery` or `--extra bigquery-storage` to `install.sh` as needed. Keep the
-same desired extra flags when repeating installation. Developers may still use
-normal `uv sync --locked` and `python -m amsagent` workflows.
+1. In **Settings**, configure your separately managed OpenAI-compatible model
+   endpoint and its advertised model ID (example: `http://127.0.0.1:8001/v1`).
+2. In **Cases**, upload an included [fictional Case Package](examples/cases/README.md).
+3. Select cases, choose LLM or Agentic Reasoning, and run an Analysis.
+4. Open the completed Analysis to review evidence, inspect citations and annotate
+   clinical tasks. **Save and Leave** preserves drafts; **Submit** submits them.
 
-Open `http://127.0.0.1:8000/`. The wheel includes the production frontend;
-Node is only needed to develop/rebuild it.
-Use `bash scripts/start.sh --deployment /path/site.toml --port 8001` for a custom
-configuration/port; it always binds loopback. Linux local processes/POSIX locks are
-required; Agent tool execution additionally requires working **Bubblewrap**.
-LLM reasoning does not initialize the Agent runtime.
+The installer creates a project-local Python/uv environment and seeds editable
+configuration files without overwriting existing edits. No model weights or model
+server are installed or started. The base app requires no GPU or Torch; Agentic
+tools additionally require working **Bubblewrap/user namespaces**. Missing sandbox
+support does not prevent UI or LLM use. Node is needed only for frontend development.
 
-1. In **Settings**, add your compatible model endpoint and served model name.
-2. In **Cases**, upload the fictional
-   [MIMIC and ALF example ZIPs](examples/cases/README.md).
-3. Select cases and run an LLM or Agentic Analysis.
-4. Open the completed Analysis to read Patient Context and Report, inspect Source
-   Data and knowledge citations, and annotate tasks. **Save and Leave** preserves
-   drafts; **Submit** records explicit submission. Diagnostics exposes execution
-   evidence and saves/leaves annotation editing before switching modes.
+For editable model/reasoning templates, CLI imports and Knowledge setup, follow the
+[configuration guide](docs/configuration.md). Optional installation extras are
+`--extra knowledge`, `--extra excel`, `--extra bigquery`, and `--extra bigquery-storage`;
+repeat your desired extra flags on reinstall. Use `bash scripts/start.sh --port 8080`
+or `--deployment /path/site.toml` when needed. The launcher binds loopback.
 
-The incoming Case Package is copied into managed storage. Every Analysis freezes
-its inputs and model settings; changing presets affects new Analyses. The server
-schedules queued work with global and endpoint-specific capacity limits.
-
-## CLI and exports
-
-The same service supports direct commands and blocking batch execution:
-
-```bash
-.venv/bin/amsagent app --deployment amsagent.toml import examples/cases/packages/*.zip
-.venv/bin/amsagent app --deployment amsagent.toml list cases
-.venv/bin/amsagent app --deployment amsagent.toml export annotations --format csv --output annotations.csv
-.venv/bin/amsagent app --deployment amsagent.toml export analyses --format jsonl --output analyses.jsonl
-```
-
-Mutating standalone CLI commands require the server to be stopped; use browser/API
-operations while it owns the root. Exports are read-only. See the [Application
-CLI/API guide](docs/application.md) for endpoint configuration, Analysis creation,
-submission and batch execution.
-
-## Guides
+## Configuration and documentation
 
 | Topic | Guide |
 | --- | --- |
-| Dependencies, BigQuery authentication | [Environment](docs/environment.md) |
-| Portable paths, configuration, existing-root migration | [Deployment](docs/deployment.md) |
-| Contracts, Python API, model-facing boundaries | [Core](docs/core.md) |
-| MIMIC/ALF preparation and Case Package contracts | [Adapters](docs/adapters.md) |
+| Complete operator templates, apply commands and precedence | [Configuration](docs/configuration.md) |
+| Management, CLI/API, Review, Annotation and Diagnostics | [Application](docs/application.md) |
+| Paths, resources and existing-root migration | [Deployment](docs/deployment.md) |
+| API profiles, structured output and reasoning controls | [Runtime](docs/runtime.md) |
 | CPU FastEmbed knowledge builds and retrieval | [Clinical Knowledge](docs/knowledge.md) |
-| LLM/Agent runtime and compatible API settings | [Runtime](docs/runtime.md) |
-| Management, Review, Source, Annotation, Diagnostics | [Application](docs/application.md) |
-| CSV/JSONL evidence semantics | [Exports](docs/exports.md) |
-| Fictional packages and reproducible generation | [Examples](examples/cases/README.md) |
-| Frontend development | [Frontend](frontend/README.md) |
+| Dependencies and BigQuery authentication | [Environment](docs/environment.md) |
+| Source-specific preparation | [Adapters](docs/adapters.md) · [Case Packages](docs/case_packages.md) |
+| Fictional inputs and deterministic example | [Case examples](examples/cases/README.md) · [Core demo](examples/synthetic/README.md) |
+| CSV/JSONL evidence exports | [Exports](docs/exports.md) |
+| Contracts and development | [Core](docs/core.md) · [Frontend](frontend/README.md) |
 
-## Scope and limitations
+Every Analysis freezes its inputs and inference configuration. Changes to presets
+apply to new Analyses; existing reports remain reviewable. The application uses a
+local scheduler with global and per-endpoint capacity limits. Model serving and
+institution-specific integration remain external.
 
-This is a research/demo system, not an autonomous clinical decision-maker.
-Structural validation establishes report consumability, not clinical correctness.
-Generation, retrieval and citation errors remain possible. Clinicians must review
-outputs against the underlying records. Reference Adapters preserve source-specific
-clinical semantics; they do not define a universal hospital schema.
+## Citation
 
-The local Application has no authentication/RBAC, distributed scheduler, study
-assignment manager, comparison UI or offline Review package. Keep clinical storage,
-exports, credentials and licensed knowledge material private. Serve through an
-appropriately controlled deployment. Model-server lifecycle, network tunnels and
-institution-specific integration remain external. Move deployments only when stopped.
+**BibTeX: coming soon.** The arXiv paper link and demonstration video will be added
+when published.
 
-## Development
+## License and clinical-use scope
 
-```bash
-python -m pytest -q
-ruff check src tests examples/cases
-ruff format --check src tests examples/cases
-uv build
-```
+Code is released under the [Apache License, Version 2.0](LICENSE).
 
-Public tests use fictional data and controlled model substitutes. A separate
-[deterministic core example](examples/synthetic/README.md) is available through
-`amsagent demo`; it does not call a real endpoint and is not the clinical workflow
-shown above. No mock OpenAI server is distributed as a user deployment component.
+AMSAgent is a research/demo system supporting clinician review, not autonomous
+treatment decisions. Structural validation checks report consumability, not
+clinical correctness. Clinicians must verify generated findings and citations
+against the underlying records.
 
-## License
-
-AMSAgent is released under the [Apache License, Version 2.0](LICENSE).
+The local application has no authentication/RBAC or distributed scheduler. Keep
+clinical records, credentials, exports and licensed knowledge material private,
+and deploy within appropriate access controls. Public examples are fictional;
+MIMIC and institutional data require their own access and usage permissions.

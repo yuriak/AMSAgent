@@ -32,6 +32,10 @@ class Management:
                 raise ValueError("Invalid engine defaults")
             if not all(isinstance(v, dict) for v in options.values()):
                 raise ValueError("Invalid engine options")
+            if "analysis_defaults" in changes:
+                from .operator_config import validate_engine_defaults
+
+                validate_engine_defaults(options)
             if defaults.get("knowledge"):
                 defaults["knowledge"] = self.paths.knowledge(defaults["knowledge"], freeze=True)
             self._validate_capacity(current["max_active_runs"], current["cancel_grace_seconds"])

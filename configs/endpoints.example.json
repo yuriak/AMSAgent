@@ -1,0 +1,19 @@
+{
+  "name": "Local OpenAI-compatible model",
+  "enabled": true,
+  "max_active_runs": 1,
+  "base_url": "http://127.0.0.1:8001/v1",
+  "api_key": "",
+  "profile": {
+    "model": "YOUR_SERVED_MODEL_ID",
+    "provider": "openai",
+    "endpoint_label": "local",
+    "timeout": 600,
+    "temperature": null,
+    "top_p": null,
+    "max_tokens": 16384,
+    "seed": null,
+    "structured_output_mode": "prompt_only",
+    "extra_kwargs_json": "{}"
+  }
+}

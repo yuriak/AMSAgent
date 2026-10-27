@@ -14,5 +14,6 @@ done
 if [[ ! -x "$repo_dir/.venv/bin/python" ]]; then
   echo "Run bash scripts/install.sh first." >&2; exit 2
 fi
+"$repo_dir/.venv/bin/python" -m amsagent.runtime.readiness
 echo "AMSAgent: http://127.0.0.1:$port — configure your own model endpoint in Settings."
 exec "$repo_dir/.venv/bin/python" -m amsagent app --deployment "$deployment" serve --host 127.0.0.1 --port "$port"

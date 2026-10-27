@@ -42,11 +42,12 @@ def ensure_uv():
 
 
 def seed():
-    form = ROOT / "configs/annotation.json"
-    form.parent.mkdir(exist_ok=True)
-    if not form.exists():
-        with form.open("x", encoding="utf-8") as out:
-            out.write((ROOT / "configs/annotation.example.json").read_text(encoding="utf-8"))
+    for name in ("annotation", "endpoints", "reasoning"):
+        target = ROOT / f"configs/{name}.json"
+        target.parent.mkdir(exist_ok=True)
+        if not target.exists():
+            with target.open("x", encoding="utf-8") as out:
+                out.write((ROOT / f"configs/{name}.example.json").read_text(encoding="utf-8"))
     config = ROOT / "amsagent.toml"
     if not config.exists():
         with config.open("x", encoding="utf-8") as out:
@@ -92,6 +93,9 @@ def main():
         subprocess.run(command, check=True)
         stage = "configuration seeding"
         seed()
+        subprocess.run(
+            [str(ROOT / ".venv/bin/python"), "-m", "amsagent.runtime.readiness"], check=True
+        )
         print(
             "Installed. Run bash scripts/start.sh.\nProvide your own OpenAI-compatible LLM endpoint in Settings before inference.\nNo model/server was installed or started; Node is only needed for frontend development."
         )

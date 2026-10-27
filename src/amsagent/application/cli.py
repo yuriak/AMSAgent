@@ -30,6 +30,8 @@ def add_commands(sub):
     migration.add_argument("--from-root", type=Path)
     init = commands.add_parser("init")
     init.add_argument("--max-active-runs", type=int, default=2)
+    settings = commands.add_parser("settings-apply", help="Apply application defaults from JSON")
+    settings.add_argument("--config", type=Path, required=True)
     put = commands.add_parser("endpoint-put")
     put.add_argument("--config", type=Path, required=True)
     put.add_argument("--id")
@@ -93,8 +95,34 @@ def run(args):
     operation = command.replace("-", "_")
     if command == "init":
         operation, payload = "initialize", {"max_active_runs": args.max_active_runs}
+    elif command == "settings-apply":
+        from .operator_config import OperatorConfigError, read_operator_file
+
+        payload = read_operator_file(args.config)
+        try:
+            value = service.update_settings(payload)
+        except (ValueError, TypeError, KeyError):
+            raise OperatorConfigError(
+                "Invalid application settings; check keys, nested types, limits and Knowledge paths "
+                "against configs/reasoning.example.json and docs/configuration.md"
+            ) from None
+        print(json.dumps(public(value), indent=2))
+        return 0
     elif command == "endpoint-put":
-        payload = {"config": json.loads(args.config.read_text()), "id": args.id}
+        from .operator_config import OperatorConfigError, read_operator_file
+
+        config = read_operator_file(args.config)
+        if not isinstance(config, dict):
+            raise OperatorConfigError("Endpoint --config must be one JSON object")
+        try:
+            value = service.endpoint(config, args.id)
+        except (ValueError, TypeError, KeyError):
+            raise OperatorConfigError(
+                "Invalid endpoint configuration; check URL, profile, capacity and preset name/ID "
+                "against configs/endpoints.example.json and docs/configuration.md"
+            ) from None
+        print(json.dumps(public(value), indent=2))
+        return 0
     elif command in {"endpoint-check", "cancel", "report"}:
         payload = {"id": args.id}
     elif command == "import":

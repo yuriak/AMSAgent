@@ -1,5 +1,8 @@
 # Development environment
 
+See the [operator configuration guide](configuration.md) for editable templates,
+apply commands, precedence and startup troubleshooting.
+
 AMSAgent uses uv and an independent CPython 3.12 environment. The installable
 core includes deterministic test paths, a real LiteLLM task backend and a
 mini-SWE-agent runtime. See [runtime setup](runtime.md) for model configuration

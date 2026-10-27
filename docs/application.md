@@ -1,5 +1,8 @@
 # Local Application Service
 
+See the [operator configuration guide](configuration.md) for editable templates,
+apply commands, precedence and startup troubleshooting.
+
 The application wraps the accepted core with SQLite, filesystem artifacts and
 local Linux worker processes. CLI and HTTP call the same Python service. No
 cluster scheduler, SSH tunnel or model-server provisioning is included.
@@ -80,7 +83,7 @@ Create a local configuration, for example:
   "endpoints": {
     "local": {
       "name": "local-model",
-      "base_url": "http://127.0.0.1:8000/v1",
+      "base_url": "http://127.0.0.1:8001/v1",
       "api_key": "",
       "max_active_runs": 2,
       "profile": {
@@ -292,8 +295,8 @@ Any compatible existing model API can be used. Install the serving framework in 
 separate environment; neither framework is an AMSAgent dependency.
 
 ```bash
-HOST=127.0.0.1 PORT=8000 TP=1 scripts/serve_vllm.sh example/model --dtype auto
-HOST=127.0.0.1 PORT=8000 TP=1 scripts/serve_sglang.sh example/model --dtype auto
+HOST=127.0.0.1 PORT=8001 TP=1 scripts/serve_vllm.sh example/model --dtype auto
+HOST=127.0.0.1 PORT=8001 TP=1 scripts/serve_sglang.sh example/model --dtype auto
 DRY_RUN=1 scripts/serve_vllm.sh example/model
 ```
 

@@ -1,5 +1,8 @@
 # Portable deployment
 
+See the [operator configuration guide](configuration.md) for editable templates,
+apply commands, precedence and startup troubleshooting.
+
 For a new Linux installation, run `bash scripts/install.sh`, then
 `bash scripts/start.sh`. The installer creates `amsagent.toml` and
 `configs/annotation.json` without overwriting existing files. For a manually managed

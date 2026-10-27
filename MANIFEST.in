@@ -18,3 +18,8 @@ prune .cache
 prune .venv
 prune data
 exclude amsagent.toml configs/annotation.json
+
+include configs/endpoints.example.json configs/reasoning.example.json
+exclude configs/endpoints.json configs/reasoning.json
+recursive-include assets *.png
+include configs/reasoning.knowledge.example.json

@@ -26,3 +26,6 @@ test-results/
 
 .tools/
 .cache/
+
+/configs/endpoints.json
+/configs/reasoning.json

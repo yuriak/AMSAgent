@@ -45,7 +45,11 @@ def main() -> int:
             try:
                 return run(args)
             except (ValueError, OSError, KeyError, TypeError) as exc:
+                from .application.operator_config import OperatorConfigError
                 from .application.paths import DeploymentPathError
+
+                if isinstance(exc, OperatorConfigError):
+                    parser.exit(2, f"Application configuration error: {exc}\n")
 
                 if isinstance(exc, DeploymentPathError):
                     parser.exit(2, f"Application location error: {exc}\n")
