@@ -244,7 +244,7 @@ test("reading stays independent of annotation; leaving preserves a draft and sub
   render(<AnalysisDetail id="a" />);
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
-  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.click(screen.getByRole("button", { name: "Assess M1" }));
   await user.click(await screen.findByLabelText("2 — Incorrect"));
   await user.click(screen.getByLabelText("Evidence omitted"));
   await user.click(screen.getByLabelText("5 — Fully correct"));
@@ -253,21 +253,21 @@ test("reading stays independent of annotation; leaving preserves a draft and sub
   await user.click(screen.getByRole("button", { name: "M2" }));
   expect(document.querySelector("#task-M2")).toHaveClass("active-task");
   expect(
-    screen.getByRole("region", { name: "Annotation for M1" }),
+    screen.getByRole("region", { name: "Clinical Assessment for M1" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Annotate M2" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Assess M2" })).toBeDisabled();
   await user.click(screen.getByText("Save and Leave"));
   expect(mock.saves.at(-1)?.response).toEqual({
     quality: "5",
     comment: "old task draft",
   });
   await waitFor(() =>
-    expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull(),
+    expect(screen.queryByRole("region", { name: /Clinical Assessment for/ })).toBeNull(),
   );
   expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
-  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.click(screen.getByRole("button", { name: "Assess M1" }));
   expect(await screen.findByLabelText("Comment")).toHaveValue("old task draft");
-  await user.click(screen.getByText("Submit Annotation"));
+  await user.click(screen.getByText("Submit Assessment"));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "M1" })).toHaveClass("submitted"),
   );
@@ -282,7 +282,7 @@ test("save failure allows reading but preserves the form until leave succeeds", 
   render(<AnalysisDetail id="a" />);
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
-  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.click(screen.getByRole("button", { name: "Assess M1" }));
   await user.type(await screen.findByLabelText("Comment"), "retain me");
   await user.click(screen.getByText("Save and Leave"));
   await screen.findByText(/Save failed/);
@@ -293,8 +293,8 @@ test("save failure allows reading but preserves the form until leave succeeds", 
   await user.click(screen.getByText("Retry save"));
   await screen.findByText("Draft saved");
   await user.click(screen.getByText("Save and Leave"));
-  await user.click(screen.getByRole("button", { name: "Annotate M2" }));
-  await screen.findByRole("region", { name: "Annotation for M2" });
+  await user.click(screen.getByRole("button", { name: "Assess M2" }));
+  await screen.findByRole("region", { name: "Clinical Assessment for M2" });
   expect(mock.saves[0].response).toEqual({ comment: "retain me" });
   localStorage.clear();
 });
@@ -315,8 +315,8 @@ test("section focus and footer navigation only highlight; leaving does not creat
     "aria-pressed",
     "true",
   );
-  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Annotate E4" }));
+  expect(screen.queryByRole("region", { name: /Clinical Assessment for/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Assess E4" }));
   await screen.findByLabelText("Comment");
   await user.click(screen.getByText("Save and Leave", { exact: true }));
   expect(mock.saves).toHaveLength(0);
@@ -330,7 +330,7 @@ test("diagnostics saves and leaves annotation, blocks failed saves, and restores
   const user = userEvent.setup();
   await screen.findByText("Case summary.");
   expect(mock.traces).toEqual([]);
-  await user.click(screen.getByRole("button", { name: "Annotate M1" }));
+  await user.click(screen.getByRole("button", { name: "Assess M1" }));
   await user.type(await screen.findByLabelText("Comment"), "keep draft");
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Diagnostics" }));
@@ -342,8 +342,8 @@ test("diagnostics saves and leaves annotation, blocks failed saves, and restores
   await screen.findByTestId("llm-trace");
   expect(mock.traces).toEqual(["M1"]);
   expect(mock.saves.at(-1)?.response).toEqual({ comment: "keep draft" });
-  expect(screen.queryByRole("button", { name: /^Annotate / })).toBeNull();
-  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Assess / })).toBeNull();
+  expect(screen.queryByRole("region", { name: /Clinical Assessment for/ })).toBeNull();
   expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
   expect(screen.getByText("Provider-returned reasoning")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "F8" }));
@@ -352,10 +352,10 @@ test("diagnostics saves and leaves annotation, blocks failed saves, and restores
   expect(document.querySelectorAll(".task-section")).toHaveLength(24);
   await user.click(screen.getByRole("button", { name: "Review" }));
   expect(screen.queryByText("Provider-returned reasoning")).toBeNull();
-  expect(screen.getAllByRole("button", { name: /^Annotate / })).toHaveLength(
+  expect(screen.getAllByRole("button", { name: /^Assess / })).toHaveLength(
     24,
   );
-  expect(screen.queryByRole("region", { name: /Annotation for/ })).toBeNull();
+  expect(screen.queryByRole("region", { name: /Clinical Assessment for/ })).toBeNull();
   expect(screen.getByRole("button", { name: "M1" })).toHaveClass("draft");
   localStorage.clear();
 });
@@ -388,7 +388,7 @@ test("a citation in an inactive task opens on its first click", async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: ck }));
   expect(
-    await screen.findByRole("dialog", { name: "Clinical Knowledge" }),
+    await screen.findByRole("dialog", { name: "External Clinical Evidence" }),
   ).toBeVisible();
   expect(await screen.findByText("Evidence text")).toBeVisible();
 });
@@ -415,6 +415,6 @@ test("safe review failure remains visible when source inventory is unavailable",
   );
   expect(screen.getByRole("button", { name: "Source Data" })).toBeDisabled();
   expect(
-    screen.queryByRole("button", { name: "Annotate M1" }),
+    screen.queryByRole("button", { name: "Assess M1" }),
   ).not.toBeInTheDocument();
 });

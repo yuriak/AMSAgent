@@ -239,7 +239,7 @@ export function KnowledgeView({
     };
   }, [id, passage]);
   return (
-    <EvidenceDrawer title="Clinical Knowledge" onClose={onClose}>
+    <EvidenceDrawer title="External Clinical Evidence" onClose={onClose}>
       <p className="knowledge-label">{passage}</p>
       {error ? (
         <p role="alert">

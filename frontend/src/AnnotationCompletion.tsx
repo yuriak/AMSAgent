@@ -34,9 +34,9 @@ export function AnnotationCompletion({
     };
   }, [analysis, annotator, revision]);
   if (!annotator)
-    return <small>Choose an Annotator ID to view progress.</small>;
+    return <small>Choose an Reviewer ID to view progress.</small>;
   if (!progress)
-    return <small>Annotation progress unavailable or loading.</small>;
+    return <small>Assessment progress unavailable or loading.</small>;
   return (
     <span className="annotation-completion">
       <small>
@@ -45,7 +45,7 @@ export function AnnotationCompletion({
       </small>
       {progress.complete && (
         <>
-          <strong>Annotation complete</strong>
+          <strong>Assessment complete</strong>
           <select
             aria-label={`Export format ${analysis}`}
             value={format}

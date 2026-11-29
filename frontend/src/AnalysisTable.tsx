@@ -29,9 +29,9 @@ export function AnalysisTable({
   return (
     <div className="table-wrap">
       <label>
-        Annotator ID{" "}
+        Reviewer ID{" "}
         <input
-          aria-label="Analysis list Annotator ID"
+          aria-label="Analysis list Reviewer ID"
           value={annotator}
           onChange={(e) => {
             setAnnotator(e.target.value);
@@ -48,7 +48,7 @@ export function AnalysisTable({
             <th>Created</th>
             <th>Started / Duration</th>
             <th>Actions</th>
-            <th>Annotation</th>
+            <th>Clinical Assessment</th>
           </tr>
         </thead>
         <tbody>

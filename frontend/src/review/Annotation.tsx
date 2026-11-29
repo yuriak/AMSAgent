@@ -131,7 +131,7 @@ export function useAnnotation(
     }
     current.current = undefined;
     setRecord(undefined);
-    setState("Loading annotation…");
+    setState("Loading assessment…");
     operation<Annotation>("annotation_get", {
       identifier: id,
       task_id: task,
@@ -153,7 +153,7 @@ export function useAnnotation(
         }
       })
       .catch(() => {
-        if (!ignore) setState("Annotation unavailable.");
+        if (!ignore) setState("Assessment unavailable.");
       });
     return () => {
       ignore = true;
@@ -171,7 +171,7 @@ export function useAnnotation(
           if (!ignore) setStatuses((current) => ({ ...s, ...current }));
         })
         .catch(() => {
-          if (!ignore) setState("Annotation progress unavailable.");
+          if (!ignore) setState("Assessment progress unavailable.");
         });
     return () => {
       ignore = true;
@@ -262,10 +262,10 @@ export function AnnotationForm({
   return (
     <section
       className="annotation-form"
-      aria-label={`Annotation for ${record.task_id}`}
+      aria-label={`Clinical Assessment for ${record.task_id}`}
     >
       <h4>
-        {record.schema.title} · {record.task_id}
+        Clinical Assessment Form · {record.schema.title} · {record.task_id}
       </h4>
       <p>{record.schema.description}</p>
       <fieldset disabled={busy} className="annotation-fields">
@@ -349,11 +349,11 @@ export function AnnotationForm({
           Save and Leave
         </button>
         <button className="submit-annotation" disabled={busy} onClick={submit}>
-          Submit Annotation
+          Submit Assessment
         </button>
       </div>
       <small>
-        Auto-save preserves a draft. Only Submit Annotation marks it complete.
+        Auto-save preserves a draft. Only Submit Assessment marks it complete.
       </small>
     </section>
   );

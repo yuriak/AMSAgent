@@ -71,7 +71,7 @@ for (const source of ["mimic", "alf"])
     const nav = (task: string) =>
       page.getByRole("button", { name: task, exact: true });
     const annotate = (task: string) =>
-      page.getByRole("button", { name: `Annotate ${task}`, exact: true });
+      page.getByRole("button", { name: `Assess ${task}`, exact: true });
     const width = page.getByRole("separator", {
       name: "Patient Context and Report width",
     });
@@ -92,12 +92,12 @@ for (const source of ["mimic", "alf"])
     await expect(nav("M2")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".annotation-form")).toHaveCount(0);
     await page
-      .getByLabel("Annotator ID", { exact: true })
+      .getByLabel("Reviewer ID", { exact: true })
       .fill(`browser-${source}`);
-    await page.getByRole("button", { name: "Use annotator ID" }).click();
+    await page.getByRole("button", { name: "Use reviewer ID" }).click();
     await annotate("M2").click();
     await expect(
-      page.getByRole("region", { name: "Annotation for M2" }),
+      page.getByRole("region", { name: "Clinical Assessment for M2" }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Save and Leave", exact: true })
@@ -105,7 +105,7 @@ for (const source of ["mimic", "alf"])
     await expect(nav("M2")).toHaveClass(/untouched/);
     await annotate("M2").click();
     await page
-      .getByRole("button", { name: "Submit Annotation", exact: true })
+      .getByRole("button", { name: "Submit Assessment", exact: true })
       .click();
     await expect(
       page.getByText("Complete the required fields before submitting."),
@@ -128,7 +128,7 @@ for (const source of ["mimic", "alf"])
     await expect(nav("F8")).toHaveAttribute("aria-pressed", "true");
     await expect(annotate("F8")).toBeDisabled();
     await expect(
-      page.getByRole("region", { name: "Annotation for M2" }),
+      page.getByRole("region", { name: "Clinical Assessment for M2" }),
     ).toHaveCount(1);
     await page.reload();
     await expect(page.locator(".annotation-form")).toHaveCount(0);
@@ -144,7 +144,7 @@ for (const source of ["mimic", "alf"])
     await expect(nav("M2")).toHaveClass(/draft/);
     await annotate("M2").click();
     await page
-      .getByRole("button", { name: "Submit Annotation", exact: true })
+      .getByRole("button", { name: "Submit Assessment", exact: true })
       .click();
     await expect(nav("M2")).toHaveClass(/submitted/);
     await expect(page.locator(".annotation-form")).toHaveCount(0);

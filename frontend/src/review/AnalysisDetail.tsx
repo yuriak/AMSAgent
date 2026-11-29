@@ -171,7 +171,7 @@ export function AnalysisDetail({ id }: { id: string }) {
             }}
           >
             <label>
-              Annotator ID
+              Reviewer ID
               <input
                 required
                 maxLength={100}
@@ -179,11 +179,11 @@ export function AnalysisDetail({ id }: { id: string }) {
                 onChange={(e) => setIdentity(e.target.value)}
               />
             </label>
-            <button>Use annotator ID</button>
+            <button>Use reviewer ID</button>
             <span>
               {annotator
                 ? `Saving as ${annotator}`
-                : "Enter your annotator ID to begin."}
+                : "Enter your reviewer ID to begin."}
             </span>
           </form>
         )}
@@ -197,7 +197,7 @@ export function AnalysisDetail({ id }: { id: string }) {
       )}
       {annotating && annotation.state.startsWith("Save failed") && (
         <div role="alert" className="save-alert">
-          Annotation could not be saved. Your pending changes remain on{" "}
+          Assessment could not be saved. Your pending changes remain on{" "}
           {annotating}.{" "}
           <button onClick={() => void annotation.flush()}>
             Retry pending save
@@ -210,7 +210,7 @@ export function AnalysisDetail({ id }: { id: string }) {
             key={t.id}
             className={`${annotation.statuses[t.id] || "untouched"} ${annotating === t.id ? "annotating-task" : ""}`}
             aria-label={t.id}
-            title={`${t.id}: ${annotation.statuses[t.id] || "untouched"}${annotating === t.id ? " · Annotating" : ""}${active === t.id ? " · Reading" : ""}`}
+            title={`${t.id}: ${annotation.statuses[t.id] || "untouched"}${annotating === t.id ? " · Assessing" : ""}${active === t.id ? " · Reading" : ""}`}
             aria-pressed={active === t.id}
             onClick={() => select(t.id)}
           >
@@ -232,7 +232,7 @@ export function AnalysisDetail({ id }: { id: string }) {
       </nav>
       <div className="task-legend">
         <span>Green underline: reading</span>
-        <span>Red border / ✎: annotating</span>
+        <span>Red border / ✎: assessing</span>
         <span>◐ Draft</span>
         <span>✓ Submitted</span>
         <span>· Untouched</span>
@@ -333,7 +333,7 @@ export function AnalysisDetail({ id }: { id: string }) {
                       <Markdown text={b.markdown} {...evidence} />
                       {mode !== "Diagnostics" && (
                         <button
-                          aria-label={`Annotate ${b.task_id}`}
+                          aria-label={`Assess ${b.task_id}`}
                           className="annotate-task"
                           disabled={
                             !annotator || !!annotating || annotation.submitting
@@ -342,12 +342,12 @@ export function AnalysisDetail({ id }: { id: string }) {
                             annotating
                               ? `Leave or submit ${annotating} before starting another annotation`
                               : !annotator
-                                ? "Enter your Annotator ID first"
-                                : "Start annotation"
+                                ? "Enter your Reviewer ID first"
+                                : "Start assessment"
                           }
                           onClick={() => setAnnotating(b.task_id)}
                         >
-                          Annotate
+                          Assess
                         </button>
                       )}
                       {mode !== "Diagnostics" &&
