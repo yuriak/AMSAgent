@@ -4,7 +4,9 @@
 
 **AMSAgent: An End-to-End Framework for Blood-Culture Review and Antimicrobial Stewardship**
 
-**Paper (arXiv: coming soon)** · **Video (coming soon)** · **BibTeX (coming soon)**
+[![arXiv](https://img.shields.io/badge/arXiv-2612.03028-b31b1b.svg)](https://arxiv.org/abs/2612.03028)
+
+[Paper](https://arxiv.org/abs/2612.03028) · [PDF](https://arxiv.org/pdf/2612.03028) · [BibTeX](#citation) · **Video (coming soon)**
 
 [Code](https://github.com/yuriak/AMSAgent) · [Apache 2.0 License](LICENSE)
 
@@ -90,8 +92,19 @@ institution-specific integration remain external.
 
 ## Citation
 
-**BibTeX: coming soon.** The arXiv paper link and demonstration video will be added
-when published.
+If you use AMSAgent in your research, please cite our paper:
+
+```bibtex
+@misc{wang2026amsagentendtoendframeworkbloodculture,
+      title={AMSAgent: An End-to-End Framework for Blood-Culture Review and Antimicrobial Stewardship},
+      author={Minghan Wang and Ye Bai and Kirsty Sim and Philip Rawson-Harris and Iain Abbott and Yasmeen George},
+      year={2026},
+      eprint={2612.03028},
+      archivePrefix={arXiv},
+      primaryClass={cs.AI},
+      url={https://arxiv.org/abs/2612.03028},
+}
+```
 
 ## License and clinical-use scope
 
